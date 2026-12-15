@@ -10,6 +10,7 @@ const {
   getLibraryAutoTag,
   getLibraryReviewPerDay,
   getLibraryChatMaxChars,
+  getLibraryJevRerank,
   createLibraryHandlers,
   createLibraryTextGenerator,
   createLibraryInboxAuth,
@@ -52,7 +53,15 @@ function serviceFor(req) {
   const autoTag = getLibraryAutoTag(req.config);
   const reviewPerDay = getLibraryReviewPerDay(req.config);
   const chatMaxChars = getLibraryChatMaxChars(req.config);
-  const key = JSON.stringify({ isolation, keepPdfOriginals, autoTag, reviewPerDay, chatMaxChars });
+  const jevRerank = getLibraryJevRerank(req.config);
+  const key = JSON.stringify({
+    isolation,
+    keepPdfOriginals,
+    autoTag,
+    reviewPerDay,
+    chatMaxChars,
+    jevRerank,
+  });
   let service = serviceBySettings.get(key);
   if (!service) {
     service = createLibraryService({
@@ -62,6 +71,7 @@ function serviceFor(req) {
       autoTag,
       reviewPerDay,
       chatMaxChars,
+      jevRerank,
     });
     serviceBySettings.set(key, service);
   }

@@ -60,6 +60,8 @@ import { urlKey } from './ingest/normalizeUrl';
 import { ingestUpload } from './ingest/upload';
 import { feedItemKey } from './feed/parseFeed';
 import { suggestTags } from './autotag';
+import { jevRerankCandidates } from './jevRerank';
+import type { JevRerankOptions } from './jevRerank';
 import { uploadToBook } from './book';
 
 type Methods = Pick<
@@ -146,6 +148,11 @@ export interface LibraryServiceDeps {
   chatMaxChars?: number;
   /** Read for the day's start; tests pass a fixed one. */
   now?: () => Date;
+  /**
+   * Jev outer-layer rerank of search candidates (`contextHub.library.jevRerank`).
+   * Unset or disabled keeps the retrieval ranking exactly as-is.
+   */
+  jevRerank?: JevRerankOptions;
 }
 
 export interface SaveResult {
@@ -544,6 +551,7 @@ export function createLibraryService({
   reviewPerDay = DEFAULT_REVIEW_PER_DAY,
   chatMaxChars = DEFAULT_CHAT_MAX_CHARS,
   now = () => new Date(),
+  jevRerank,
 }: LibraryServiceDeps): LibraryService {
   const fetchUrl = ingest.saveUrl ?? ((url: string) => saveUrl(url));
   const fromHtml = ingest.saveHtml ?? (async (url: string, html: string) => saveHtml(url, html));
@@ -807,8 +815,17 @@ export function createLibraryService({
       return methods.listLibraryDocuments(userId, query);
     },
 
-    search(userId: string, query: string, limit: number) {
-      return methods.searchLibraryDocuments(userId, query, limit);
+    async search(userId: string, query: string, limit: number) {
+      if (!jevRerank?.enabled) {
+        return methods.searchLibraryDocuments(userId, query, limit);
+      }
+      const pool = await methods.searchLibraryDocuments(
+        userId,
+        query,
+        Math.max(limit, jevRerank.candidateLimit),
+      );
+      const reranked = await jevRerankCandidates(query, pool, jevRerank);
+      return reranked.slice(0, limit);
     },
 
     get(userId: string, id: string) {
@@ -1092,7 +1109,15 @@ export function createLibraryService({
         if (!topic) {
           return { status: 'no_matches' as const };
         }
-    const found = await methods.searchLibraryDocuments(userId, topic, limits.documents * 3, { minWordCount: MIN_ASK_WORD_COUNT });
+    const pool = await methods.searchLibraryDocuments(
+      userId,
+      topic,
+      Math.max(limits.documents * 3, jevRerank?.enabled ? jevRerank.candidateLimit : 0),
+      { minWordCount: MIN_ASK_WORD_COUNT },
+    );
+    const found = jevRerank?.enabled
+      ? await jevRerankCandidates(topic, pool, jevRerank)
+      : pool;
         // What to read next is only what has not been read, so the archive is left out.
         documents = (
           mode === 'recommend' ? found.filter((doc) => doc.location !== 'archive') : found
