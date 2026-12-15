@@ -54,11 +54,14 @@ function foundingCounters() {
   return mongoose.connection.db.collection('counters');
 }
 
-// A3: the Founding counter's source of truth is the number of users with a
-// real Founding grant (subscriptionPlan === 'founding'). Abandoned/test
-// checkouts only increment the stored `counters.foundingSlots.claimed` value
-// and never create such a user, so they must not count. Reconcile the stored
-// counter to the real count whenever it has drifted, and return that count.
+// Founding slots: the stored counter is the source of truth for claims,
+// because it also holds reservations for checkouts still in flight (a user
+// only gains subscriptionPlan 'founding' when the webhook lands). The real
+// founding-user count is a floor: reconcile only ever RAISES the counter to
+// that floor, never lowers it, so a plain GET /plans cannot wipe an
+// in-flight reservation and let concurrent checkouts oversell the cap.
+// Reservations are released explicitly: checkout.session.expired webhook,
+// checkout-session creation failure, and subscription deletion.
 async function getFoundingClaimedCount() {
   return User.countDocuments({ subscriptionPlan: 'founding' });
 }
@@ -66,14 +69,15 @@ async function getFoundingClaimedCount() {
 async function reconcileFoundingCounter() {
   const realCount = await getFoundingClaimedCount();
   const stored = await foundingCounters().findOne({ _id: 'foundingSlots' });
-  if (!stored || stored.claimed !== realCount) {
+  const claimed = Math.max(realCount, stored?.claimed ?? 0);
+  if (!stored || stored.claimed !== claimed) {
     await foundingCounters().updateOne(
       { _id: 'foundingSlots' },
-      { $set: { claimed: realCount } },
+      { $set: { claimed } },
       { upsert: true },
     );
   }
-  return realCount;
+  return claimed;
 }
 
 async function foundingSlotsLeft() {
@@ -82,39 +86,32 @@ async function foundingSlotsLeft() {
 }
 
 /**
- * Atomically claim one founding slot. Returns true when a slot was claimed.
- * If the counter has drifted above the real number of founding users, it is
- * repaired to the real count and the claim is retried once.
+ * Atomically claim one founding slot (a reservation until the subscription
+ * webhook lands). Returns true when a slot was claimed.
  */
 async function claimFoundingSlot() {
-  // Start from the real grant count so a stale counter inflated by abandoned
-  // or test checkouts cannot block (or over-count) a real claim.
   await reconcileFoundingCounter();
   const counters = foundingCounters();
+  await counters.updateOne(
+    { _id: 'foundingSlots' },
+    { $setOnInsert: { claimed: 0 } },
+    { upsert: true },
+  );
   const result = await counters.findOneAndUpdate(
     { _id: 'foundingSlots', claimed: { $lt: FOUNDING_SLOT_LIMIT } },
     { $inc: { claimed: 1 } },
-    { upsert: true, returnDocument: 'after' },
+    { returnDocument: 'after' },
   );
-  if (result) {
-    return true;
-  }
-  const used = await User.countDocuments({ subscriptionPlan: 'founding' });
-  if (used < FOUNDING_SLOT_LIMIT) {
-    await counters.updateOne({ _id: 'foundingSlots' }, { $set: { claimed: used } }, { upsert: true });
-    const retry = await counters.findOneAndUpdate(
-      { _id: 'foundingSlots', claimed: { $lt: FOUNDING_SLOT_LIMIT } },
-      { $inc: { claimed: 1 } },
-      { returnDocument: 'after' },
-    );
-    return Boolean(retry);
-  }
-  return false;
+  return Boolean(result);
 }
 
 async function releaseFoundingSlot() {
+  // Floor at the real founding-user count so a double release (e.g. an
+  // expired-session webhook racing a creation-failure release) cannot
+  // invent a slot that a completed founding user already occupies.
+  const realCount = await getFoundingClaimedCount();
   await foundingCounters().updateOne(
-    { _id: 'foundingSlots', claimed: { $gt: 0 } },
+    { _id: 'foundingSlots', claimed: { $gt: realCount } },
     { $inc: { claimed: -1 } },
   );
 }
@@ -333,18 +330,28 @@ router.post('/checkout', requireJwtAuth, async (req, res, next) => {
       user.stripeCustomerId = customerId;
       await user.save();
     }
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
-      subscription_data: {
-        trial_period_days: (plan === 'pro' || plan === 'founding') ? TRIAL_DAYS : undefined,
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create({
+        mode: 'subscription',
+        customer: customerId,
+        line_items: [{ price: priceId, quantity: 1 }],
+        subscription_data: {
+          // No Stripe trial here: the single free trial is the 14-day
+          // registration trial. A checkout trial on top stacked to 28 free
+          // days. Checkout charges immediately.
+          metadata: { userId: String(user._id), plan },
+        },
         metadata: { userId: String(user._id), plan },
-      },
-      metadata: { userId: String(user._id), plan },
-      success_url: 'https://mindferry.boetha.com/pricing?checkout=success',
-      cancel_url: 'https://mindferry.boetha.com/pricing?checkout=cancelled',
-    });
+        success_url: 'https://mindferry.boetha.com/pricing?checkout=success',
+        cancel_url: 'https://mindferry.boetha.com/pricing?checkout=cancelled',
+      });
+    } catch (error) {
+      if (slotClaimed) {
+        await releaseFoundingSlot();
+      }
+      throw error;
+    }
     return res.status(200).json({ url: session.url });
   } catch (error) {
     return next(error);
@@ -414,6 +421,14 @@ async function handleWebhookEvent(stripe, event) {
       await applySubscriptionFromStripe(subscription, session.metadata?.plan);
       return;
     }
+    case 'checkout.session.expired': {
+      // The founding reservation taken at checkout creation is released
+      // when the session expires unpaid (Stripe expires sessions ~24h).
+      if (data.metadata?.plan === 'founding') {
+        await releaseFoundingSlot();
+      }
+      return;
+    }
     case 'customer.subscription.created':
     case 'customer.subscription.updated': {
       await applySubscriptionFromStripe(data, data.metadata?.plan);
@@ -424,13 +439,14 @@ async function handleWebhookEvent(stripe, event) {
       if (!user) {
         return;
       }
+      const wasFounding = user.subscriptionPlan === 'founding';
       user.subscriptionStatus = 'canceled';
-user.subscriptionPlan = 'free';
+      user.subscriptionPlan = 'free';
       user.currentPeriodEnd = toDateFromUnix(data.current_period_end);
-      if (user.subscriptionPlan === 'founding') {
+      await user.save();
+      if (wasFounding) {
         await releaseFoundingSlot();
       }
-      await user.save();
       return;
     }
     case 'invoice.payment_succeeded': {

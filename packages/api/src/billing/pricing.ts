@@ -64,9 +64,12 @@ export function aiCreditsDailyBurstForPlan(plan: SubscriptionPlanId): number {
  * (Ask / summary / brief) can spend on. Prices are per 1,000,000 tokens,
  * from the vendors published pricing: Anthropic lists claude-haiku-4-5 at
  * $1.00 input / $5.00 output per MTok and claude-sonnet-4-5 at $3.00 / $15.00
- * per MTok (September 2025 launch pricing). FreeLLMAPI models are free, so
- * they price at $0. Unknown models also price at $0 and are flagged, so a
- * cost is never invented for a model with no listed price.
+ * per MTok (September 2025 launch pricing). Known-free models (explicit
+ * allowlist, or the OpenRouter-style ':free' suffix) price at $0. Unknown
+ * models price conservatively at Sonnet rates and stay flagged
+ * known: false: pricing them at $0 let any unlisted model spend outside
+ * the cost caps entirely, which is the failure this guards against. The
+ * conservative price is a cap-accounting estimate, not a billing claim.
  */
 export interface LlmUsdPrice {
   inputPerMillion: number;
@@ -79,8 +82,17 @@ export const LLM_USD_PRICES_PER_MILLION: Record<string, { input: number; output:
   'claude-sonnet-4-5-20250929': { input: 3, output: 15 },
 };
 
+/** Model ids known to cost nothing (exact match after provider-prefix strip). */
+export const KNOWN_FREE_MODEL_IDS: ReadonlySet<string> = new Set<string>([]);
+
+/** Conservative cap-accounting price for a model with no listed price. */
+export const UNKNOWN_MODEL_PRICE_PER_MILLION = { input: 3, output: 15 };
+
 export function getLlmUsdPrice(model: string): LlmUsdPrice {
   const normalized = model.split('/').pop() ?? model;
+  if (KNOWN_FREE_MODEL_IDS.has(normalized) || normalized.endsWith(':free')) {
+    return { inputPerMillion: 0, outputPerMillion: 0, known: true };
+  }
   const exact = LLM_USD_PRICES_PER_MILLION[normalized];
   if (exact) {
     return { inputPerMillion: exact.input, outputPerMillion: exact.output, known: true };
@@ -91,7 +103,11 @@ export function getLlmUsdPrice(model: string): LlmUsdPrice {
   if (normalized.startsWith('claude-sonnet-4-5')) {
     return { inputPerMillion: 3, outputPerMillion: 15, known: true };
   }
-  return { inputPerMillion: 0, outputPerMillion: 0, known: false };
+  return {
+    inputPerMillion: UNKNOWN_MODEL_PRICE_PER_MILLION.input,
+    outputPerMillion: UNKNOWN_MODEL_PRICE_PER_MILLION.output,
+    known: false,
+  };
 }
 
 export function computeLlmCostUsd(
@@ -105,8 +121,20 @@ export function computeLlmCostUsd(
   return { costUsd, knownPrice: price.known };
 }
 
-/** B2 (cost caps): defaults for contextHub.library.costCaps (mirrored in configSchema). */
-export const DEFAULT_COST_CAPS: { perUserDailyUsd: number; deploymentTotalUsd: number } = {
+/**
+ * B2 (cost caps): defaults for contextHub.library.costCaps (mirrored in
+ * configSchema). The monthly caps reset each UTC calendar month so one
+ * abuse burst cannot permanently kill library AI for everyone; the
+ * lifetime deploymentTotalUsd stays as a backstop.
+ */
+export const DEFAULT_COST_CAPS: {
+  perUserDailyUsd: number;
+  perUserMonthlyUsd: number;
+  deploymentMonthlyUsd: number;
+  deploymentTotalUsd: number;
+} = {
   perUserDailyUsd: 2,
+  perUserMonthlyUsd: 10,
+  deploymentMonthlyUsd: 100,
   deploymentTotalUsd: 100,
 };

@@ -728,12 +728,16 @@ export const contextHubSchema = z
           .optional(),
         /**
          * B2 (cost caps): USD limits on LLM spend for Ask / summary / brief.
-         * perUserDailyUsd resets at 00:00 UTC; deploymentTotalUsd is cumulative
-         * across all users and never resets (raise it in librechat.yaml).
+         * perUserDailyUsd resets at 00:00 UTC; the monthly caps reset each
+         * UTC calendar month; deploymentTotalUsd is cumulative across all
+         * users and never resets (raise it in librechat.yaml once the
+         * monthly caps are the binding limit).
          */
         costCaps: z
           .object({
             perUserDailyUsd: z.number().min(0).default(2),
+            perUserMonthlyUsd: z.number().min(0).default(10),
+            deploymentMonthlyUsd: z.number().min(0).default(100),
             deploymentTotalUsd: z.number().min(0).default(100),
           })
           .default({}),

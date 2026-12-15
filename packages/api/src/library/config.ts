@@ -63,6 +63,8 @@ export function getLibraryCostCaps(config?: AppConfig): LlmCostCaps {
   const caps = config?.contextHub?.library?.costCaps;
   return {
     perUserDailyUsd: caps?.perUserDailyUsd ?? DEFAULT_COST_CAPS.perUserDailyUsd,
+    perUserMonthlyUsd: caps?.perUserMonthlyUsd ?? DEFAULT_COST_CAPS.perUserMonthlyUsd,
+    deploymentMonthlyUsd: caps?.deploymentMonthlyUsd ?? DEFAULT_COST_CAPS.deploymentMonthlyUsd,
     deploymentTotalUsd: caps?.deploymentTotalUsd ?? DEFAULT_COST_CAPS.deploymentTotalUsd,
   };
 }

@@ -896,6 +896,8 @@ export type TRegisterUser = {
   name: string;
   email: string;
   username: string;
+  /** Cloudflare Turnstile token, verified server-side when configured. */
+  turnstileToken?: string;
   password: string;
   confirm_password?: string;
   token?: string;

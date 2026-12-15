@@ -52,7 +52,12 @@ export function PricingRoute() {
   const founding = plans.find((p) => p.id === 'founding');
   const free = plans.find((p) => p.id === 'free');
   const currentPlan = subscription?.plan ?? 'free';
-  const trialDays = plansQuery.data?.trialDays ?? 30;
+  // "Current plan" must reflect real entitlement, not the stored plan: a user
+  // whose trial (or paid period) has expired still carries plan 'pro' /
+  // 'founding' on the record, and keying off that alone left them with a
+  // disabled "Current plan" button and no way to buy Pro from this page.
+  const isPro = subscription?.isPro ?? false;
+  const trialDays = plansQuery.data?.trialDays ?? 14;
 
   const planPrice = (monthly: number, yearly?: number) => {
     if (interval === 'yearly' && yearly) {
@@ -97,7 +102,7 @@ export function PricingRoute() {
             <li>{localize('com_billing_free_library', { cap: free?.libraryCap ?? 25 })}</li>
             <li>{localize('com_billing_free_ai')}</li>
           </ul>
-          {currentPlan === 'free' ? (
+          {!isPro ? (
             <Button className='mt-5 w-full' disabled>{localize('com_billing_current_plan')}</Button>
           ) : (
             <Link to='/pricing' className='mt-5 block text-center text-sm underline'>
@@ -114,7 +119,7 @@ export function PricingRoute() {
             <li>{localize('com_billing_pro_ai')}</li>
             <li>{localize('com_billing_pro_archive')}</li>
           </ul>
-          {currentPlan === 'pro' ? (
+          {isPro && currentPlan === 'pro' ? (
             <Button className='mt-5 w-full' disabled>{localize('com_billing_current_plan')}</Button>
           ) : (
             <Button className='mt-5 w-full' onClick={() => startCheckout('pro')} disabled={pendingPlan !== null}>
@@ -131,7 +136,7 @@ export function PricingRoute() {
             <li>{localize('com_billing_founding_lock', { months: founding?.lockMonths ?? 12 })}</li>
             <li>{localize('com_billing_pro_ai')}</li>
           </ul>
-          {currentPlan === 'founding' ? (
+          {isPro && currentPlan === 'founding' ? (
             <Button className='mt-5 w-full' disabled>{localize('com_billing_current_plan')}</Button>
           ) : (
             <Button className='mt-5 w-full' onClick={() => startCheckout('founding')} disabled={pendingPlan !== null || (founding?.slotsLeft ?? 0) <= 0}>

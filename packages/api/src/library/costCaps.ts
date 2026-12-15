@@ -5,8 +5,12 @@
  * llm_cost line. Caps are checked before a call starts; there is no
  * reservation, so one call can overshoot a cap by the cost of that call.
  *
- * The per-user cap resets at 00:00 UTC. The deployment cap is cumulative
- * across all users and never resets. General chat completions are recorded
+ * The per-user daily cap resets at 00:00 UTC; the per-user and deployment
+ * monthly caps reset each UTC calendar month, so one abuse burst cannot
+ * permanently kill library AI for everyone. The lifetime deployment cap
+ * is cumulative across all users and never resets; it stays as a backstop
+ * (raise it in librechat.yaml once monthly caps are the binding limit).
+ * General chat completions are recorded
  * with feature chat and logged, but do not count toward either cap; B3s brief
  * reuses this module with feature brief.
  * Ask conversations are recognised by the library-ask tag on the conversation
@@ -40,6 +44,8 @@ const CONVERSATIONS_COLLECTION = 'conversations';
 
 export interface LlmCostCaps {
   perUserDailyUsd: number;
+  perUserMonthlyUsd: number;
+  deploymentMonthlyUsd: number;
   deploymentTotalUsd: number;
 }
 
@@ -55,6 +61,8 @@ export interface LlmCostRecordInput {
 
 export interface LlmCostTotals {
   userTodayUsd: number;
+  userMonthUsd: number;
+  deploymentMonthUsd: number;
   deploymentTotalUsd: number;
   userTodayInputTokens?: number;
   userTodayOutputTokens?: number;
@@ -63,9 +71,15 @@ export interface LlmCostTotals {
 export interface LlmCostCheck {
   allowed: boolean;
   scope?: 'user' | 'deployment';
+  /** Which cap blocked, when blocked: 'user_daily' | 'user_monthly' | 'deployment_monthly' | 'deployment_total'. */
+  cap?: string;
   userTodayUsd: number;
+  userMonthUsd: number;
+  deploymentMonthUsd: number;
   deploymentTotalUsd: number;
   perUserDailyUsd: number;
+  perUserMonthlyUsd: number;
+  deploymentMonthlyUsdCap: number;
   deploymentTotalUsdCap: number;
   ledgerUnavailable?: boolean;
 }
@@ -73,6 +87,11 @@ export interface LlmCostCheck {
 /** UTC calendar day (YYYY-MM-DD) for the per-user daily cap. */
 export function getLlmCostDay(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
+}
+
+/** UTC calendar month (YYYY-MM) for the monthly caps. */
+export function getLlmCostMonth(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 7);
 }
 
 export function getLlmCostCollection(): Collection | null {
@@ -136,46 +155,93 @@ export async function isLibraryAskConversation(
 export function decideLlmCostCap(totals: LlmCostTotals, caps: LlmCostCaps): LlmCostCheck {
   const base = {
     userTodayUsd: totals.userTodayUsd,
+    userMonthUsd: totals.userMonthUsd,
+    deploymentMonthUsd: totals.deploymentMonthUsd,
     deploymentTotalUsd: totals.deploymentTotalUsd,
     perUserDailyUsd: caps.perUserDailyUsd,
+    perUserMonthlyUsd: caps.perUserMonthlyUsd,
+    deploymentMonthlyUsdCap: caps.deploymentMonthlyUsd,
     deploymentTotalUsdCap: caps.deploymentTotalUsd,
   };
   if (totals.userTodayUsd >= caps.perUserDailyUsd) {
-    return { allowed: false, scope: 'user', ...base };
+    return { allowed: false, scope: 'user', cap: 'user_daily', ...base };
+  }
+  if (totals.userMonthUsd >= caps.perUserMonthlyUsd) {
+    return { allowed: false, scope: 'user', cap: 'user_monthly', ...base };
+  }
+  if (totals.deploymentMonthUsd >= caps.deploymentMonthlyUsd) {
+    return { allowed: false, scope: 'deployment', cap: 'deployment_monthly', ...base };
   }
   if (totals.deploymentTotalUsd >= caps.deploymentTotalUsd) {
-    return { allowed: false, scope: 'deployment', ...base };
+    return { allowed: false, scope: 'deployment', cap: 'deployment_total', ...base };
   }
   return { allowed: true, ...base };
 }
 
+/**
+ * Structured warning when a cap crosses 50% / 80% of its limit, so the
+ * operator sees the wall coming instead of learning about it from a
+ * blocked user. Log-only alerting hook; email/webhook delivery is an
+ * operator decision.
+ */
+export function warnOnCostCapThresholds(totals: LlmCostTotals, caps: LlmCostCaps): void {
+  const watched: Array<[string, number, number]> = [
+    ['user_monthly', totals.userMonthUsd, caps.perUserMonthlyUsd],
+    ['deployment_monthly', totals.deploymentMonthUsd, caps.deploymentMonthlyUsd],
+    ['deployment_total', totals.deploymentTotalUsd, caps.deploymentTotalUsd],
+  ];
+  for (const [cap, spent, limit] of watched) {
+    if (limit <= 0) {
+      continue;
+    }
+    const ratio = spent / limit;
+    if (ratio >= 0.8) {
+      logger.warn(
+        `[library] llm_cost_cap_warning cap=${cap} threshold=80 spentUsd=${spent.toFixed(4)} limitUsd=${limit}`,
+      );
+    } else if (ratio >= 0.5) {
+      logger.warn(
+        `[library] llm_cost_cap_warning cap=${cap} threshold=50 spentUsd=${spent.toFixed(4)} limitUsd=${limit}`,
+      );
+    }
+  }
+}
 
 export async function getLlmCostTotals(
   userId: string,
   collection: ReturnType<typeof getLlmCostCollection> = getLlmCostCollection(),
 ): Promise<LlmCostTotals> {
-  const empty: LlmCostTotals = { userTodayUsd: 0, deploymentTotalUsd: 0, userTodayInputTokens: 0, userTodayOutputTokens: 0 };
+  const empty: LlmCostTotals = {
+    userTodayUsd: 0,
+    userMonthUsd: 0,
+    deploymentMonthUsd: 0,
+    deploymentTotalUsd: 0,
+    userTodayInputTokens: 0,
+    userTodayOutputTokens: 0,
+  };
   if (!collection) {
     return empty;
   }
   const day = getLlmCostDay();
+  const month = getLlmCostMonth();
   const matchCapped = { feature: { $in: [...CAPPED_LLM_COST_FEATURES] } };
-  const [userRows, totalRows] = await Promise.all([
+  const monthMatch = { day: { $regex: `^${month}` } };
+  const sumTotal = [{ $group: { _id: null, total: { $sum: '$costUsd' } } }];
+  const [userRows, userMonthRows, deploymentMonthRows, totalRows] = await Promise.all([
     collection
       .aggregate([
         { $match: { userId, day, ...matchCapped } },
         { $group: { _id: null, total: { $sum: '$costUsd' }, inputTokens: { $sum: '$inputTokens' }, outputTokens: { $sum: '$outputTokens' } } },
       ])
       .toArray(),
-    collection
-      .aggregate([
-        { $match: matchCapped },
-        { $group: { _id: null, total: { $sum: '$costUsd' } } },
-      ])
-      .toArray(),
+    collection.aggregate([{ $match: { userId, ...monthMatch, ...matchCapped } }, ...sumTotal]).toArray(),
+    collection.aggregate([{ $match: { ...monthMatch, ...matchCapped } }, ...sumTotal]).toArray(),
+    collection.aggregate([{ $match: matchCapped }, ...sumTotal]).toArray(),
   ]);
   return {
     userTodayUsd: Number(userRows[0]?.total ?? 0),
+    userMonthUsd: Number(userMonthRows[0]?.total ?? 0),
+    deploymentMonthUsd: Number(deploymentMonthRows[0]?.total ?? 0),
     deploymentTotalUsd: Number(totalRows[0]?.total ?? 0),
     userTodayInputTokens: Number(userRows[0]?.inputTokens ?? 0),
     userTodayOutputTokens: Number(userRows[0]?.outputTokens ?? 0),
@@ -189,6 +255,7 @@ export async function checkLlmCostCaps(
 ): Promise<LlmCostCheck> {
   try {
     const totals = await getLlmCostTotals(userId, collection);
+    warnOnCostCapThresholds(totals, caps);
     const check = decideLlmCostCap(totals, caps);
     if (!collection) {
       return { ...check, ledgerUnavailable: true };
@@ -199,8 +266,12 @@ export async function checkLlmCostCaps(
     return {
       allowed: true,
       userTodayUsd: 0,
+      userMonthUsd: 0,
+      deploymentMonthUsd: 0,
       deploymentTotalUsd: 0,
       perUserDailyUsd: caps.perUserDailyUsd,
+      perUserMonthlyUsd: caps.perUserMonthlyUsd,
+      deploymentMonthlyUsdCap: caps.deploymentMonthlyUsd,
       deploymentTotalUsdCap: caps.deploymentTotalUsd,
       ledgerUnavailable: true,
     };

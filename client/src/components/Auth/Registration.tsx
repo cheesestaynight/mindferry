@@ -155,7 +155,11 @@ const Registration: React.FC = () => {
             aria-label="Registration form"
             method="POST"
             onSubmit={handleSubmit((data: TRegisterUser) =>
-              registerUser.mutate({ ...data, token: token ?? undefined }),
+              registerUser.mutate({
+                ...data,
+                token: token ?? undefined,
+                turnstileToken: turnstileToken ?? undefined,
+              }),
             )}
           >
             {renderInput('name', 'com_auth_full_name', 'text', {

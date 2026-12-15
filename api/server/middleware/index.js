@@ -4,6 +4,7 @@ const setTwoFactorTempUser = require('./setTwoFactorTempUser');
 const { setTwoFactorAcknowledgementTempUser, setTwoFactorFinalizationTempUser } =
   setTwoFactorTempUser;
 const validateRegistration = require('./validateRegistration');
+const verifyTurnstile = require('./verifyTurnstile');
 const buildEndpointOption = require('./buildEndpointOption');
 const validateEmailLogin = require('./validateEmailLogin');
 const validateMessageReq = require('./validateMessageReq');
@@ -72,6 +73,7 @@ module.exports = {
   prepareMessageRequestValidation,
   buildEndpointOption,
   validateRegistration,
+  verifyTurnstile,
   validatePasswordReset,
   validateEmailLogin,
 };
