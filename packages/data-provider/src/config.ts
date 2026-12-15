@@ -737,6 +737,21 @@ export const contextHubSchema = z
             deploymentTotalUsd: z.number().min(0).default(100),
           })
           .default({}),
+        /**
+         * Jev outer-layer rerank of library search candidates (A/B
+         * 2026-12-15). Off by default; enabling also needs a Vercel AI
+         * Gateway API key in the server env (AI_GATEWAY_API_KEY). The top
+         * result swaps only when a challenger beats it by swapMargin
+         * probability; any failure keeps the original ranking.
+         */
+        jevRerank: z
+          .object({
+            enabled: z.boolean().default(false),
+            swapMargin: z.number().min(0).max(1).default(0.3),
+            timeoutMs: z.number().int().min(100).max(10_000).default(2_000),
+            candidateLimit: z.number().int().min(2).max(50).default(20),
+          })
+          .default({}),
       /**
        * C1 (brief job): on-demand cited briefs from a user's saved documents.
        * Off by default. maxSources caps the documents per brief, maxWords the

@@ -5,6 +5,12 @@ import { DEFAULT_CHAT_MAX_CHARS } from './chat';
 import { DEFAULT_COST_CAPS } from '../billing/pricing';
 import type { LlmCostCaps } from './costCaps';
 import { BRIEF_DEFAULT_COST_CAP_USD, BRIEF_MAX_QUOTE_WORDS } from './brief';
+import {
+  DEFAULT_JEV_CANDIDATE_LIMIT,
+  DEFAULT_JEV_SWAP_MARGIN,
+  DEFAULT_JEV_TIMEOUT_MS,
+} from './jevRerank';
+import type { JevRerankOptions } from './jevRerank';
 
 const ISOLATION_DEFAULTS: LibraryIsolationConfig = {
   mode: 'process',
@@ -120,5 +126,20 @@ export function getLibraryBrief(config: AppConfig | undefined): LibraryBriefConf
     maxWords: brief?.maxWords ?? 1000,
     maxQuoteWords: brief?.maxQuoteWords ?? BRIEF_MAX_QUOTE_WORDS,
     costCapUsd: brief?.costCapUsd ?? BRIEF_DEFAULT_COST_CAP_USD,
+  };
+}
+
+/**
+ * Jev rerank settings (`contextHub.library.jevRerank`). Disabled unless
+ * the operator turns it on; the API key comes from the server env
+ * (AI_GATEWAY_API_KEY), never from config.
+ */
+export function getLibraryJevRerank(config: AppConfig | undefined): JevRerankOptions {
+  const rerank = config?.contextHub?.library?.jevRerank;
+  return {
+    enabled: rerank?.enabled === true,
+    swapMargin: rerank?.swapMargin ?? DEFAULT_JEV_SWAP_MARGIN,
+    timeoutMs: rerank?.timeoutMs ?? DEFAULT_JEV_TIMEOUT_MS,
+    candidateLimit: rerank?.candidateLimit ?? DEFAULT_JEV_CANDIDATE_LIMIT,
   };
 }

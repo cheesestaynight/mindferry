@@ -12,6 +12,7 @@ export {
   getLibraryChatMaxChars,
   getLibrarySummaryModel,
   getLibraryCostCaps,
+  getLibraryJevRerank,
   getLibraryBrief,
 } from './config';
 export type { LibraryBriefConfig } from './config';
@@ -67,3 +68,5 @@ export type {
   LlmCostRecordInput,
   LlmCostTotals,
 } from './costCaps';
+export { jevRerankCandidates, decideJevSwap } from './jevRerank';
+export type { JevRerankOptions } from './jevRerank';
