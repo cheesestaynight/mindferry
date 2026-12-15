@@ -26,11 +26,20 @@ describe('getLlmUsdPrice', () => {
     expect(getLlmUsdPrice('claude-haiku-4-5').inputPerMillion).toBe(1);
   });
 
-  it('prices an unknown model at $0 and flags it as unknown', () => {
-    expect(getLlmUsdPrice('some-free-model')).toEqual({
+  it('prices an unknown model conservatively at Sonnet rates and flags it unknown', () => {
+    // $0 for unknown models let any unlisted model spend outside the caps.
+    expect(getLlmUsdPrice('some-unlisted-model')).toEqual({
+      inputPerMillion: 3,
+      outputPerMillion: 15,
+      known: false,
+    });
+  });
+
+  it('prices a known-free model at $0', () => {
+    expect(getLlmUsdPrice('vendor/model:free')).toEqual({
       inputPerMillion: 0,
       outputPerMillion: 0,
-      known: false,
+      known: true,
     });
   });
 });
@@ -42,40 +51,75 @@ describe('computeLlmCostUsd', () => {
     expect(costUsd).toBeCloseTo(0.01859, 10);
   });
 
-  it('costs an unknown model at $0', () => {
-    expect(computeLlmCostUsd('free-model', 1000, 1000)).toEqual({ costUsd: 0, knownPrice: false });
+  it('costs an unknown model at the conservative rate, still flagged unknown', () => {
+    expect(computeLlmCostUsd('unlisted-model', 1000, 1000)).toEqual({
+      costUsd: 0.018,
+      knownPrice: false,
+    });
   });
 });
 
 describe('getLibraryCostCaps', () => {
-  it('defaults to $2 per user per day and a $100 deployment total', () => {
-    expect(getLibraryCostCaps(undefined)).toEqual({ perUserDailyUsd: 2, deploymentTotalUsd: 100 });
-    expect(getLibraryCostCaps({} as AppConfig)).toEqual({ perUserDailyUsd: 2, deploymentTotalUsd: 100 });
+  it('defaults to $2/user/day, $10/user/month, $100 deployment/month and $100 lifetime', () => {
+    const defaults = {
+      perUserDailyUsd: 2,
+      perUserMonthlyUsd: 10,
+      deploymentMonthlyUsd: 100,
+      deploymentTotalUsd: 100,
+    };
+    expect(getLibraryCostCaps(undefined)).toEqual(defaults);
+    expect(getLibraryCostCaps({} as AppConfig)).toEqual(defaults);
   });
 
   it('honours values from librechat.yaml and keeps the other default', () => {
     const config = {
       contextHub: { library: { costCaps: { perUserDailyUsd: 0.01 } } },
     } as unknown as AppConfig;
-    expect(getLibraryCostCaps(config)).toEqual({ perUserDailyUsd: 0.01, deploymentTotalUsd: 100 });
+    expect(getLibraryCostCaps(config)).toEqual({
+      perUserDailyUsd: 0.01,
+      perUserMonthlyUsd: 10,
+      deploymentMonthlyUsd: 100,
+      deploymentTotalUsd: 100,
+    });
   });
 });
 
 describe('decideLlmCostCap', () => {
-  const caps = { perUserDailyUsd: 2, deploymentTotalUsd: 100 };
+  const caps = {
+    perUserDailyUsd: 2,
+    perUserMonthlyUsd: 10,
+    deploymentMonthlyUsd: 100,
+    deploymentTotalUsd: 100,
+  };
+  const totals = {
+    userTodayUsd: 0.5,
+    userMonthUsd: 3,
+    deploymentMonthUsd: 40,
+    deploymentTotalUsd: 60,
+  };
 
-  it('allows a call under both caps', () => {
-    expect(decideLlmCostCap({ userTodayUsd: 0.5, deploymentTotalUsd: 10 }, caps).allowed).toBe(true);
+  it('allows a call under every cap', () => {
+    expect(decideLlmCostCap(totals, caps).allowed).toBe(true);
   });
 
   it('blocks at the per-user daily cap', () => {
-    const check = decideLlmCostCap({ userTodayUsd: 2, deploymentTotalUsd: 10 }, caps);
-    expect(check).toMatchObject({ allowed: false, scope: 'user' });
+    const check = decideLlmCostCap({ ...totals, userTodayUsd: 2 }, caps);
+    expect(check).toMatchObject({ allowed: false, scope: 'user', cap: 'user_daily' });
   });
 
-  it('blocks at the deployment total cap', () => {
-    const check = decideLlmCostCap({ userTodayUsd: 0.5, deploymentTotalUsd: 100 }, caps);
-    expect(check).toMatchObject({ allowed: false, scope: 'deployment' });
+  it('blocks at the per-user monthly cap even under the daily cap', () => {
+    const check = decideLlmCostCap({ ...totals, userMonthUsd: 10 }, caps);
+    expect(check).toMatchObject({ allowed: false, scope: 'user', cap: 'user_monthly' });
+  });
+
+  it('blocks at the deployment monthly cap', () => {
+    const check = decideLlmCostCap({ ...totals, deploymentMonthUsd: 100 }, caps);
+    expect(check).toMatchObject({ allowed: false, scope: 'deployment', cap: 'deployment_monthly' });
+  });
+
+  it('blocks at the deployment lifetime cap', () => {
+    const check = decideLlmCostCap({ ...totals, deploymentTotalUsd: 100 }, caps);
+    expect(check).toMatchObject({ allowed: false, scope: 'deployment', cap: 'deployment_total' });
   });
 });
 
@@ -92,17 +136,28 @@ describe('getLlmCostTotals + checkLlmCostCaps with a fake collection', () => {
       aggregate: jest
         .fn()
         .mockReturnValueOnce({ toArray: async () => [{ total: userTotal }] })
+        .mockReturnValueOnce({ toArray: async () => [{ total: userTotal }] })
+        .mockReturnValueOnce({ toArray: async () => [{ total: deploymentTotal }] })
         .mockReturnValueOnce({ toArray: async () => [{ total: deploymentTotal }] }),
     }) as unknown as Parameters<typeof getLlmCostTotals>[1];
+
+  const caps = {
+    perUserDailyUsd: 2,
+    perUserMonthlyUsd: 10,
+    deploymentMonthlyUsd: 100,
+    deploymentTotalUsd: 100,
+  };
 
   it('returns zero totals without a ledger and flags the check', async () => {
     await expect(getLlmCostTotals('u1', null)).resolves.toEqual({
       userTodayUsd: 0,
+      userMonthUsd: 0,
+      deploymentMonthUsd: 0,
       deploymentTotalUsd: 0,
       userTodayInputTokens: 0,
       userTodayOutputTokens: 0,
     });
-    const check = await checkLlmCostCaps('u1', { perUserDailyUsd: 2, deploymentTotalUsd: 100 }, null);
+    const check = await checkLlmCostCaps('u1', caps, null);
     expect(check.allowed).toBe(true);
     expect(check.ledgerUnavailable).toBe(true);
   });
@@ -110,18 +165,14 @@ describe('getLlmCostTotals + checkLlmCostCaps with a fake collection', () => {
   it('blocks a user who already spent the daily cap', async () => {
     const check = await checkLlmCostCaps(
       'u1',
-      { perUserDailyUsd: 0.01, deploymentTotalUsd: 100 },
+      { ...caps, perUserDailyUsd: 0.01 },
       fakeCollection(0.02, 1),
     );
     expect(check).toMatchObject({ allowed: false, scope: 'user', userTodayUsd: 0.02 });
   });
 
   it('blocks everyone once the deployment total is reached', async () => {
-    const check = await checkLlmCostCaps(
-      'u1',
-      { perUserDailyUsd: 2, deploymentTotalUsd: 100 },
-      fakeCollection(0.01, 100),
-    );
+    const check = await checkLlmCostCaps('u1', caps, fakeCollection(0.01, 100));
     expect(check).toMatchObject({ allowed: false, scope: 'deployment' });
   });
 
@@ -134,11 +185,15 @@ describe('getLlmCostTotals + checkLlmCostCaps with a fake collection', () => {
           .mockReturnValueOnce({
             toArray: async () => [{ total: 0.02, inputTokens: 100, outputTokens: 50 }],
           })
+          .mockReturnValueOnce({ toArray: async () => [{ total: 0.5 }] })
+          .mockReturnValueOnce({ toArray: async () => [{ total: 7 }] })
           .mockReturnValueOnce({ toArray: async () => [{ total: 1 }] }),
       } as unknown as Parameters<typeof getLlmCostTotals>[1],
     );
     expect(totals).toEqual({
       userTodayUsd: 0.02,
+      userMonthUsd: 0.5,
+      deploymentMonthUsd: 7,
       deploymentTotalUsd: 1,
       userTodayInputTokens: 100,
       userTodayOutputTokens: 50,

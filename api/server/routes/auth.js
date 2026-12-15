@@ -98,6 +98,7 @@ router.post(
   middleware.checkBan,
   middleware.checkInviteUser,
   middleware.validateRegistration,
+  middleware.verifyTurnstile,
   registrationController,
 );
 router.post(
