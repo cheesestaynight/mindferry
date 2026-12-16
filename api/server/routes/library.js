@@ -82,6 +82,7 @@ const handlers = createLibraryHandlers({
   service: serviceFor,
   importConversation: importHubConversation,
   generateText: createLibraryTextGenerator({ db }),
+  searchNotes: (userId, query, limit) => db.searchHubNotes(userId, query, limit),
 });
 
 /**
@@ -349,6 +350,7 @@ router.delete('/documents/:id/share', ...browse, handlers.deleteShare);
 router.post('/documents/:id/chat', ...browse, handlers.chat);
 router.post('/documents/:id/summary', ...save, librarySummaryLimiter, handlers.summarize);
 router.post('/ask', ...browse, requirePro('askLibrary'), handlers.ask);
+router.post('/ask/cited', ...save, requirePro('askLibrary'), handlers.citedAsk);
 router.post('/briefs', ...save, libraryBriefLimiter, handlers.brief);
 router.get('/briefs', ...browse, handlers.listBriefs);
 router.get('/briefs/:id', ...browse, handlers.getBrief);

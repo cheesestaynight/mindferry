@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
 import { logger, runAsSystem } from '@librechat/data-schemas';
 import type {
+  HubNoteRecord,
   LibraryDocumentRecord,
   LibraryHighlightRecord, LibraryBriefRecord,
   LibraryShareRecord,
@@ -23,7 +24,16 @@ import { getLibraryBrief, getLibraryCostCaps, getLibrarySharing, getLibrarySumma
 import { createHighlightSchema, KINDS, LOCATIONS, READING_STATUSES, SORTS } from './types';
 import { FetchError, TooLargeError, UnsafeUrlError } from './net/safeFetch';
 import { checkLlmCostCaps, markLibraryAskConversation } from './costCaps';
-import { ASK_MODES, convertLibraryAskToChat, needsTopic } from './ask';
+import { ASK_MODES, MIN_ASK_WORD_COUNT, convertLibraryAskToChat, needsTopic, resolveAskTarget } from './ask';
+import {
+  CITED_MAX_DOCUMENTS,
+  CITED_MAX_NOTES,
+  assembleCitedAnswer,
+  buildCitedPrompt,
+  documentSource,
+  noteSource,
+} from './cited';
+import type { CitedSource } from './cited';
 import { isConversationImportError } from '../conversations/import';
 import { isContentFilterError } from '../middleware/contentFilter';
 import { buildSummaryPrompt, cleanSummary } from './summarize';
@@ -280,6 +290,12 @@ const askBodySchema = z.object({
   model: z.string().regex(NAME_PATTERN).optional(),
 });
 
+const citedAskBodySchema = z.object({
+  question: z.string().trim().min(1).max(500),
+  endpoint: z.string().regex(NAME_PATTERN).optional(),
+  model: z.string().regex(NAME_PATTERN).optional(),
+});
+
 /** Largest upload accepted; also the ceiling the route's multer instance is configured with. */
 export const LIBRARY_MAX_UPLOAD_BYTES: number = 50 * 1024 * 1024;
 
@@ -439,6 +455,7 @@ export interface LibraryHandlers {
   getBrief: Handler;
   deleteBrief: Handler;
   ask: Handler;
+  citedAsk: Handler;
   count: Handler;
   addBook: Handler;
   importGoodreads: Handler;
@@ -572,10 +589,13 @@ export function createLibraryHandlers({
   service: source,
   importConversation,
   generateText,
+  searchNotes,
 }: {
   service: LibraryServiceSource;
   importConversation?: LibraryChatImporter;
   generateText?: LibraryTextGenerator;
+  /** The person's hub notes, for cited answers; absent means documents only. */
+  searchNotes?: (userId: string, query: string, limit: number) => Promise<HubNoteRecord[]>;
 }): LibraryHandlers {
   // Resolved once per request by the handler's first use; a plain service is used as is.
   const serviceFor = (req: ServerRequest): LibraryService =>
@@ -1278,6 +1298,66 @@ export function createLibraryHandlers({
     }
   };
 
+  /**
+   * A cited answer over the person's own records: retrieval picks saved
+   * documents and hub notes, the model answers against numbered sources, and
+   * the response carries citation metadata built from those records — the
+   * model cannot invent a citation, because markers that point at no
+   * retrieved record are stripped before the answer leaves. The grounding
+   * label comes from retrieval plus the surviving markers, never the model.
+   */
+  const citedAsk: Handler = async (req, res) => {
+    const userId = gate(req, res);
+    if (!userId) return;
+    if (!generateText) return fail(res, 404, 'not_found', 'Cited answers are not available');
+    const service = serviceFor(req);
+    const body = citedAskBodySchema.safeParse(req.body ?? {});
+    if (!body.success) return fail(res, 400, 'invalid_request', 'A question is required');
+    const { question } = body.data;
+    const target = resolveAskTarget({ endpoint: body.data.endpoint, model: body.data.model });
+    if (!target.endpoint || !target.model) {
+      return fail(res, 400, 'model_required', 'A model is required');
+    }
+    try {
+      const [documents, notes] = await Promise.all([
+        service.search(userId, question, CITED_MAX_DOCUMENTS),
+        searchNotes ? searchNotes(userId, question, CITED_MAX_NOTES) : Promise.resolve([]),
+      ]);
+      const citable = documents.filter((document) => document.wordCount >= MIN_ASK_WORD_COUNT);
+      const documentSources = await Promise.all(
+        citable.map(async (document): Promise<CitedSource | undefined> => {
+          const full = await service.get(userId, document.id);
+          const text = (full?.text ?? '').trim() || document.excerpt || '';
+          return text ? documentSource(document, text, question) : undefined;
+        }),
+      );
+      const sources: CitedSource[] = [
+        ...documentSources.filter((entry): entry is CitedSource => entry !== undefined),
+        ...notes.map((note) => noteSource(note, question)),
+      ];
+      const raw = await generateText(req, {
+        endpoint: target.endpoint,
+        model: target.model,
+        feature: 'ask',
+        maxTokens: 1024,
+        prompt: buildCitedPrompt(question, sources),
+      });
+      res.status(200).json(assembleCitedAnswer(raw, sources));
+    } catch (error) {
+      if (error instanceof LibraryModelError) {
+        const status = {
+          insufficient_balance: 402,
+          model_unavailable: 422,
+          empty_completion: 502,
+          quota_exceeded: 429,
+        }[error.code];
+        return fail(res, status, error.code, error.message);
+      }
+      logger.error('[library] Could not write a cited answer:', error);
+      fail(res, 502, 'model_failed', 'The model could not write an answer');
+    }
+  };
+
   const count: Handler = async (req, res) => {
     const userId = gate(req, res);
     if (!userId) return;
@@ -1567,6 +1647,7 @@ export function createLibraryHandlers({
     renameFolder,
     deleteFolder,
     ask,
+    citedAsk,
     count,
     listViews,
     createView,

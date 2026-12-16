@@ -2,10 +2,16 @@ import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Input, Spinner, useToastContext } from '@librechat/client';
-import type { TLibraryAskMode } from 'librechat-data-provider';
+import type { TLibraryAskMode, TLibraryCitedAnswer } from 'librechat-data-provider';
 import type { TranslationKeys } from '~/hooks';
-import { useGetBillingSubscription, useLibraryCountQuery, useStartLibraryAskMutation } from '~/data-provider';
+import {
+  useCitedLibraryAskMutation,
+  useGetBillingSubscription,
+  useLibraryCountQuery,
+  useStartLibraryAskMutation,
+} from '~/data-provider';
 import { NotificationSeverity } from '~/common';
+import CitedAnswer from './CitedAnswer';
 import { libraryErrorKey } from './errors';
 import { useChatTarget } from './chatTarget';
 import { useLocalize } from '~/hooks';
@@ -60,6 +66,8 @@ export default function AskLibraryView() {
   const count = useLibraryCountQuery();
   const [mode, setMode] = useState<TLibraryAskMode>('find');
   const [topic, setTopic] = useState('');
+  const [question, setQuestion] = useState('');
+  const [cited, setCited] = useState<TLibraryCitedAnswer | null>(null);
 
   const { data: subscription } = useGetBillingSubscription();
   const proGate = subscription !== undefined && subscription.isPro !== true;
@@ -68,6 +76,15 @@ export default function AskLibraryView() {
     onError: (error) =>
       showToast({
         message: localize(libraryErrorKey(error, 'com_library_ask_library_error')),
+        status: NotificationSeverity.ERROR,
+      }),
+  });
+
+  const citedAsk = useCitedLibraryAskMutation({
+    onSuccess: (data) => setCited(data),
+    onError: (error) =>
+      showToast({
+        message: localize(libraryErrorKey(error, 'com_library_cited_error')),
         status: NotificationSeverity.ERROR,
       }),
   });
@@ -161,6 +178,42 @@ export default function AskLibraryView() {
         </form>
 
         <p className="text-text-secondary text-xs">{localize('com_library_ask_library_note')}</p>
+
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const asked = question.trim();
+            if (!asked || citedAsk.isLoading) {
+              return;
+            }
+            setCited(null);
+            citedAsk.mutate({ question: asked, ...chatTarget });
+          }}
+        >
+          <label htmlFor="library-cited-question" className="text-text-primary text-sm font-medium">
+            {localize('com_library_cited_title')}
+          </label>
+          <Input
+            id="library-cited-question"
+            value={question}
+            maxLength={500}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder={localize('com_library_cited_placeholder')}
+          />
+          <div>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={!question.trim() || citedAsk.isLoading || proGate}
+            >
+              {citedAsk.isLoading && <Spinner className="mr-1.5 h-4 w-4" />}
+              {localize('com_library_cited_ask')}
+            </Button>
+          </div>
+        </form>
+
+        {cited && <CitedAnswer result={cited} />}
       </div>
     </div>
   );
