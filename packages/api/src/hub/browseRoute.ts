@@ -42,7 +42,7 @@ function parseSurface(raw: unknown): HubSurface | undefined {
   return HUB_SURFACES.find((surface) => surface === raw);
 }
 
-function requireUserId(req: ServerRequest, res: Response): string | undefined {
+export function requireHubUserId(req: ServerRequest, res: Response): string | undefined {
   if (!isContextHubEnabled(req.config)) {
     res.status(404).json({
       error: { message: 'Context hub is not enabled', type: 'not_found', code: 'not_found' },
@@ -169,7 +169,7 @@ export function createHubListThreadsHandler(
   const { methods, findLiveConversationIds } = deps;
 
   return async (req, res) => {
-    const userId = requireUserId(req, res);
+    const userId = requireHubUserId(req, res);
     if (!userId) {
       return;
     }
@@ -203,7 +203,7 @@ export function createHubGetThreadHandler(
   const { methods } = deps;
 
   return async (req, res) => {
-    const userId = requireUserId(req, res);
+    const userId = requireHubUserId(req, res);
     if (!userId) {
       return;
     }
@@ -243,7 +243,7 @@ export function createHubListNotesHandler(
   const { methods } = deps;
 
   return async (req, res) => {
-    const userId = requireUserId(req, res);
+    const userId = requireHubUserId(req, res);
     if (!userId) {
       return;
     }
@@ -267,7 +267,7 @@ export function createHubDeleteNoteHandler(
   const { methods } = deps;
 
   return async (req, res) => {
-    const userId = requireUserId(req, res);
+    const userId = requireHubUserId(req, res);
     if (!userId) {
       return;
     }

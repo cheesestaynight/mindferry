@@ -1574,6 +1574,18 @@ export function listHubNotes(threadId?: string): Promise<t.TListHubNotesResponse
   return request.get(`${endpoints.hubNotes()}${suffix}`);
 }
 
+export function getHubSampleStatus(): Promise<t.THubSampleStatus> {
+  return request.get(endpoints.hubSampleNotes());
+}
+
+export function addHubSampleNotes(): Promise<t.THubSampleSeedResponse> {
+  return request.post(endpoints.hubSampleNotes(), {});
+}
+
+export function removeHubSampleNotes(): Promise<t.THubSampleRemoveResponse> {
+  return request.delete(endpoints.hubSampleNotes());
+}
+
 export function submitHubOAuthConsent(
   payload: t.THubOAuthConsentRequest,
 ): Promise<t.THubOAuthConsentResponse> {

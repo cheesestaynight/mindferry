@@ -1759,6 +1759,40 @@ export const useDeleteHubNoteMutation = (
   );
 };
 
+/** Adds the sample Library to the caller's own notes, then refreshes note lists and sample status. */
+export const useAddHubSampleNotesMutation = (
+  options?: t.MutationOptions<t.THubSampleSeedResponse, void>,
+): UseMutationResult<t.THubSampleSeedResponse, unknown, void, unknown> => {
+  const queryClient = useQueryClient();
+  return useMutation([MutationKeys.addHubSampleNotes], () => dataService.addHubSampleNotes(), {
+    ...options,
+    onSuccess: (data, variables, context) => {
+      queryClient.invalidateQueries([QueryKeys.hubNotes]);
+      queryClient.invalidateQueries([QueryKeys.hubSampleNotes]);
+      options?.onSuccess?.(data, variables, context);
+    },
+  });
+};
+
+/** Removes the caller's sample notes, then refreshes note lists and sample status. */
+export const useRemoveHubSampleNotesMutation = (
+  options?: t.MutationOptions<t.THubSampleRemoveResponse, void>,
+): UseMutationResult<t.THubSampleRemoveResponse, unknown, void, unknown> => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    [MutationKeys.removeHubSampleNotes],
+    () => dataService.removeHubSampleNotes(),
+    {
+      ...options,
+      onSuccess: (data, variables, context) => {
+        queryClient.invalidateQueries([QueryKeys.hubNotes]);
+        queryClient.invalidateQueries([QueryKeys.hubSampleNotes]);
+        options?.onSuccess?.(data, variables, context);
+      },
+    },
+  );
+};
+
 export type SubmitHubOAuthConsentOptions = t.MutationOptions<
   t.THubOAuthConsentResponse,
   t.THubOAuthConsentRequest

@@ -12,6 +12,9 @@ const {
   createHubGetThreadHandler,
   createHubListNotesHandler,
   createHubDeleteNoteHandler,
+  createHubSampleStatusHandler,
+  createHubAddSampleNotesHandler,
+  createHubRemoveSampleNotesHandler,
   contextHubMcpLimiter,
   contextHubImportLimiter,
   contextHubArchiveLimiter,
@@ -190,6 +193,36 @@ router.post(
   continueHandler,
 );
 router.get('/notes', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, listNotesHandler);
+/**
+ * The sample Library a new user can add from the guided empty state.
+ * Registered before `/notes/:id` so `sample` is never read as a note id.
+ * Each handler acts only on the requesting user's own notes.
+ */
+const sampleStatusHandler = createHubSampleStatusHandler({ methods: db });
+const addSampleNotesHandler = createHubAddSampleNotesHandler({ methods: db });
+const removeSampleNotesHandler = createHubRemoveSampleNotesHandler({ methods: db });
+
+router.get(
+  '/notes/sample',
+  requireJwtAuth,
+  configMiddleware,
+  contextHubBrowseLimiter,
+  sampleStatusHandler,
+);
+router.post(
+  '/notes/sample',
+  requireJwtAuth,
+  configMiddleware,
+  contextHubBrowseLimiter,
+  addSampleNotesHandler,
+);
+router.delete(
+  '/notes/sample',
+  requireJwtAuth,
+  configMiddleware,
+  contextHubBrowseLimiter,
+  removeSampleNotesHandler,
+);
 router.delete(
   '/notes/:id',
   requireJwtAuth,

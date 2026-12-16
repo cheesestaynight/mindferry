@@ -40,6 +40,10 @@ export interface HubMethods {
   deleteHubNote: (userId: string, id: string) => Promise<boolean>;
   /** Best text match first; same term semantics as `searchHubThreads`. */
   searchHubNotes: (userId: string, query: string, limit: number) => Promise<HubNoteRecord[]>;
+  /** How many of the user's notes carry `source`, or all of them when it is omitted. */
+  countHubNotes: (userId: string, source?: string) => Promise<number>;
+  /** Deletes every note of the user's carrying `source`; returns how many went. */
+  deleteHubNotesBySource: (userId: string, source: string) => Promise<number>;
   deleteAllHubData: (userId: string) => Promise<HubDataDeleteResult>;
   /** Records chats opened from the user's own threads; a link to a thread they do not have is ignored. */
   linkHubThreadChats: (userId: string, links: HubThreadChatLink[]) => Promise<void>;
@@ -352,6 +356,31 @@ export function createHubMethods(mongoose: typeof import('mongoose')): HubMethod
     }
   }
 
+  async function countHubNotes(userId: string, source?: string): Promise<number> {
+    try {
+      const HubNote = mongoose.models.HubNote;
+      const filter: Record<string, unknown> = { userId: toObjectId(userId) };
+      if (source !== undefined) {
+        filter.source = source;
+      }
+      return await HubNote.countDocuments(filter);
+    } catch (error) {
+      logger.error('[countHubNotes] Error counting notes:', error);
+      throw error;
+    }
+  }
+
+  async function deleteHubNotesBySource(userId: string, source: string): Promise<number> {
+    try {
+      const HubNote = mongoose.models.HubNote;
+      const result = await HubNote.deleteMany({ userId: toObjectId(userId), source });
+      return result.deletedCount ?? 0;
+    } catch (error) {
+      logger.error('[deleteHubNotesBySource] Error deleting notes:', error);
+      throw error;
+    }
+  }
+
   async function linkHubThreadChats(userId: string, links: HubThreadChatLink[]): Promise<void> {
     if (links.length === 0) {
       return;
@@ -430,6 +459,8 @@ export function createHubMethods(mongoose: typeof import('mongoose')): HubMethod
     searchHubNotes,
     appendHubNote,
     deleteHubNote,
+    countHubNotes,
+    deleteHubNotesBySource,
     deleteAllHubData,
     linkHubThreadChats,
     registerHubOAuthClient,

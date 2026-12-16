@@ -694,6 +694,15 @@ export type TListHubThreadsResponse = { threads: THubThreadSummary[] };
 export type TGetHubThreadResponse = { thread: THubThread };
 export type TListHubNotesResponse = { notes: THubNote[] };
 
+/** Sample Library state from `GET /api/hub/notes/sample`. */
+export type THubSampleStatus = { sampleCount: number; ownNoteCount: number };
+
+/** Result of adding the sample Library; `created` is false when it was already there. */
+export type THubSampleSeedResponse = { created: boolean; sampleCount: number };
+
+/** Result of removing the sample Library. */
+export type THubSampleRemoveResponse = { deleted: number };
+
 /** The hub's OAuth `/authorize` redirect forwards these as query params to the SPA's consent page. */
 export type THubOAuthConsentParams = {
   client_id: string;
