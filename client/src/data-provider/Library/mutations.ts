@@ -275,6 +275,15 @@ export const useStartLibraryAskMutation = (
   });
 };
 
+/** A cited answer over saved documents and hub notes; nothing is stored. */
+export const useCitedLibraryAskMutation = (
+  options?: t.MutationOptions<t.TLibraryCitedAnswer, t.TLibraryCitedAskRequest>,
+): UseMutationResult<t.TLibraryCitedAnswer, unknown, t.TLibraryCitedAskRequest, unknown> => {
+  return useMutation((request: t.TLibraryCitedAskRequest) => dataService.askLibraryCited(request), {
+    ...options,
+  });
+};
+
 /** Opens a new chat that starts from a document; the document itself is untouched. */
 export const useStartLibraryChatMutation = (
   options?: t.MutationOptions<t.TLibraryChatResponse, { id: string } & t.TLibraryChatRequest>,

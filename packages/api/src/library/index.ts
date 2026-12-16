@@ -50,6 +50,7 @@ export {
   LIBRARY_MAX_UPLOAD_BYTES,
 } from './routes';
 export type { LibraryHandlers } from './routes';
+export type { Citation, CitationKind, CitedAnswer, Grounding } from './cited';
 
 export {
   checkLlmCostCaps,

@@ -32,6 +32,7 @@ jest.mock('~/data-provider', () => ({
     startOptions = options;
     return { mutate: mockStart, isLoading: false };
   },
+  useCitedLibraryAskMutation: () => ({ mutate: jest.fn(), isLoading: false }),
 }));
 jest.mock('@librechat/client', () => ({
   ...mockClient,

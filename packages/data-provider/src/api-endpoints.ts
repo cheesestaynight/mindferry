@@ -304,6 +304,7 @@ export const librarySummary = (id: string) =>
   `${BASE_URL}/api/library/documents/${encodeURIComponent(id)}/summary`;
 
 export const libraryAsk = () => `${BASE_URL}/api/library/ask`;
+export const libraryCitedAsk = () => `${BASE_URL}/api/library/ask/cited`;
 
 export const libraryCount = () => `${BASE_URL}/api/library/count`;
 

@@ -1407,6 +1407,12 @@ export function startLibraryAsk(request_: t.TLibraryAskRequest): Promise<t.TLibr
   return request.post(endpoints.libraryAsk(), request_);
 }
 
+export function askLibraryCited(
+  request_: t.TLibraryCitedAskRequest,
+): Promise<t.TLibraryCitedAnswer> {
+  return request.post(endpoints.libraryCitedAsk(), request_);
+}
+
 export function getLibraryCount(): Promise<t.TLibraryCount> {
   return request.get(endpoints.libraryCount());
 }

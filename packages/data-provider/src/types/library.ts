@@ -247,6 +247,33 @@ export type TLibraryAskRequest = {
 
 export type TLibraryCount = { count: number };
 
+export type TLibraryCitation = {
+  index: number;
+  kind: 'document' | 'note';
+  id: string;
+  title: string;
+  source?: string;
+  category?: string;
+  date?: string;
+  excerpt: string;
+};
+
+/** Decided server-side from retrieval and validated citation markers, never by the model. */
+export type TLibraryGrounding = 'library' | 'general' | 'no_source';
+
+export type TLibraryCitedAskRequest = {
+  question: string;
+  endpoint?: string;
+  model?: string;
+};
+
+export type TLibraryCitedAnswer = {
+  answer: string;
+  grounding: TLibraryGrounding;
+  citations: TLibraryCitation[];
+  retrievedCount: number;
+};
+
 /** When the person's newsletter address was made; `null` if they have none. */
 export type TLibraryInbox = { createdAt: string } | null;
 
