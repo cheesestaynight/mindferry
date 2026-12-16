@@ -43,7 +43,7 @@ export default function CitedAnswer({ result }: { result: TLibraryCitedAnswer })
     <section
       aria-label={localize('com_library_cited_answer')}
       data-testid="library-cited-answer"
-      className="border-border-light flex flex-col gap-3 rounded-lg border p-4"
+      className="border-border-light bg-surface-primary flex flex-col gap-4 rounded-xl border p-5"
     >
       <p
         role="status"
@@ -70,7 +70,7 @@ export default function CitedAnswer({ result }: { result: TLibraryCitedAnswer })
               onClick={() =>
                 setOpenIndex(openIndex === part.citation.index ? null : part.citation.index)
               }
-              className="bg-surface-secondary text-text-primary hover:bg-surface-hover mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded px-1 align-super text-[11px] font-medium"
+              className="bg-surface-secondary text-accent-primary hover:bg-surface-hover mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 align-super text-[11px] font-bold"
             >
               {part.citation.index}
             </button>
@@ -82,7 +82,7 @@ export default function CitedAnswer({ result }: { result: TLibraryCitedAnswer })
 
       {result.citations.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-text-primary text-sm font-semibold">
+          <h2 className="text-text-primary font-serif text-base font-semibold">
             {localize('com_library_cited_sources')}
           </h2>
           <ol className="flex flex-col gap-2">
@@ -99,7 +99,7 @@ export default function CitedAnswer({ result }: { result: TLibraryCitedAnswer })
                 <li
                   key={citation.index}
                   data-testid={`library-citation-source-${citation.index}`}
-                  className="border-border-light rounded-md border p-3"
+                  className="border-border-light rounded-xl border p-4"
                 >
                   <button
                     type="button"
@@ -118,7 +118,7 @@ export default function CitedAnswer({ result }: { result: TLibraryCitedAnswer })
                       {citation.kind === 'document' && (
                         <Link
                           to={`/library/${citation.id}`}
-                          className="text-text-primary mt-2 inline-block text-sm underline"
+                          className="text-accent-primary mt-2 inline-block text-sm font-medium underline"
                         >
                           {localize('com_library_cited_open')}
                         </Link>

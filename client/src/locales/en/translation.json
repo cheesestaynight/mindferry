@@ -3931,7 +3931,7 @@
   "com_library_cited_error": "Could not write a cited answer. Try again.",
   "com_library_cited_answer": "Cited answer",
   "com_library_cited_grounding_library": "From your Library",
-  "com_library_cited_grounding_general": "General knowledge — no Library source found",
+  "com_library_cited_grounding_general": "General knowledge. No Library source found",
   "com_library_cited_grounding_no_source": "No source found to ground this answer",
   "com_library_cited_source_count": "{{0}} sources cited",
   "com_library_cited_sources": "Sources",
