@@ -27,6 +27,7 @@ function fakeMethods(overrides: Partial<HubStoreMethods> = {}): jest.Mocked<HubS
     getHubThread: jest.fn().mockResolvedValue(null),
     searchHubThreads: jest.fn().mockResolvedValue([]),
     listHubNotes: jest.fn().mockResolvedValue([]),
+    getHubNote: jest.fn().mockResolvedValue(null),
     appendHubNote: jest.fn(),
     searchHubNotes: jest.fn().mockResolvedValue([]),
     ...overrides,
@@ -49,6 +50,59 @@ describe('createHubMongoStore', () => {
     expect(methods.listHubNotes).toHaveBeenCalledWith('user-a', 'claude:c1', undefined);
     expect(methods.appendHubNote).toHaveBeenCalledWith('user-a', { title: 't', text: 'x' });
     expect(methods.searchHubNotes).toHaveBeenCalledWith('user-a', 'zebra', 5);
+  });
+
+  it('reads one note by id scoped to the user, undefined when absent', async () => {
+    const note = {
+      id: 'n1',
+      title: 't',
+      text: 'x',
+      source: 'muse',
+      category: 'mindferry',
+      createdAt: new Date(),
+    };
+    const methods = fakeMethods({ getHubNote: jest.fn().mockResolvedValue(note) });
+    const store = createHubMongoStore({ methods, userId: 'user-a' });
+
+    await expect(store.getNote('n1')).resolves.toEqual(note);
+    expect(methods.getHubNote).toHaveBeenCalledWith('user-a', 'n1');
+
+    const empty = createHubMongoStore({ methods: fakeMethods(), userId: 'user-a' });
+    await expect(empty.getNote('nope')).resolves.toBeUndefined();
+  });
+
+  it('counts note taxonomy without returning note bodies', async () => {
+    const methods = fakeMethods({
+      listHubNotes: jest.fn().mockResolvedValue([
+        {
+          id: '1',
+          title: 'a',
+          text: 'body-a',
+          source: 'muse',
+          category: 'mindferry',
+          createdAt: new Date(),
+        },
+        {
+          id: '2',
+          title: 'b',
+          text: 'body-b',
+          source: 'muse',
+          category: 'agent-ops',
+          createdAt: new Date(),
+        },
+        { id: '3', title: 'c', text: 'body-c', createdAt: new Date() },
+      ]),
+    });
+    const store = createHubMongoStore({ methods, userId: 'user-a' });
+
+    await expect(store.listNoteTaxonomy()).resolves.toEqual({
+      sources: [{ value: 'muse', count: 2 }],
+      categories: [
+        { value: 'agent-ops', count: 1 },
+        { value: 'mindferry', count: 1 },
+      ],
+    });
+    expect(methods.listHubNotes).toHaveBeenCalledWith('user-a');
   });
 
   it('archives a verbatim thread under the given sourceId, scoped to the user', async () => {

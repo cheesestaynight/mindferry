@@ -81,8 +81,11 @@ describe('createHubMcpServer', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'append_note',
       'archive_thread',
+      'get_note',
       'get_thread',
       'get_thread_outline',
+      'list_categories',
+      'list_sources',
       'read_notes',
       'search_context',
     ]);
@@ -105,6 +108,94 @@ describe('createHubMcpServer', () => {
 
     expect(tools.map((tool) => tool.name)).not.toContain('archive_thread');
     await close();
+  });
+
+  it('readOnly withholds every write tool even when the allow flags and openInChat are on', async () => {
+    const { client, close } = await connect({
+      readOnly: true,
+      allowNotes: true,
+      allowArchive: true,
+      openInChat: async () => ({ status: 'not_found' }),
+    });
+
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+
+    expect(names).not.toContain('append_note');
+    expect(names).not.toContain('archive_thread');
+    expect(names).not.toContain('open_in_chat');
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'search_context',
+        'get_thread',
+        'read_notes',
+        'get_note',
+        'list_sources',
+        'list_categories',
+      ]),
+    );
+    await close();
+  });
+
+  describe('get_note and taxonomy', () => {
+    async function seeded() {
+      const store = createHubMemoryStore();
+      const first = await store.appendNote({
+        title: 'Pricing decision',
+        text: 'Pro stays at $7.99.',
+        source: 'muse',
+        category: 'mindferry',
+      });
+      await store.appendNote({
+        title: 'Sync notes',
+        text: 'Weekly re-sync on Sundays.',
+        source: 'muse',
+        category: 'agent-ops',
+      });
+      await store.appendNote({ title: 'Loose thought', text: 'No taxonomy here.' });
+      return { store, first };
+    }
+
+    it('reads one note in full, with its source and category', async () => {
+      const { store, first } = await seeded();
+      const { client, close } = await connect({ store, readOnly: true });
+
+      const result = await call(client, 'get_note', { id: first.id });
+
+      expect(textOf(result)).toContain('## Pricing decision');
+      expect(textOf(result)).toContain('muse');
+      expect(textOf(result)).toContain('mindferry');
+      expect(textOf(result)).toContain('Pro stays at $7.99.');
+      await close();
+    });
+
+    it('says so when the note does not exist', async () => {
+      const { store } = await seeded();
+      const { client, close } = await connect({ store, readOnly: true });
+
+      const result = await call(client, 'get_note', { id: 'note-999' });
+
+      expect(textOf(result)).toContain('No hub note has id "note-999"');
+      await close();
+    });
+
+    it('lists sources and categories with counts, most-used first', async () => {
+      const { store } = await seeded();
+      const { client, close } = await connect({ store, readOnly: true });
+
+      expect(textOf(await call(client, 'list_sources'))).toBe('- muse: 2');
+      expect(textOf(await call(client, 'list_categories'))).toBe('- agent-ops: 1\n- mindferry: 1');
+      await close();
+    });
+
+    it('says so when no note carries a source or category', async () => {
+      const { client, close } = await connect({ readOnly: true });
+
+      expect(textOf(await call(client, 'list_sources'))).toContain('No hub note carries a source');
+      expect(textOf(await call(client, 'list_categories'))).toContain(
+        'No hub note carries a category',
+      );
+      await close();
+    });
   });
 
   it('offers open_in_chat only when the caller supplies a way to open chats', async () => {

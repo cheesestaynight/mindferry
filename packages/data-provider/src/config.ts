@@ -674,6 +674,15 @@ export const contextHubSchema = z
           .min(1000)
           .max(CONTEXT_HUB_MAX_ARCHIVE_BYTES)
           .default(CONTEXT_HUB_DEFAULT_MAX_ARCHIVE_BYTES),
+        /**
+         * Read-only profile for outbound access (a user's own Library/hub from
+         * Claude, Cursor or ChatGPT): when true, no write tool is registered
+         * at all — `append_note`, `archive_thread` and `open_in_chat` stay
+         * absent regardless of `allowNotes`/`allowArchive`/`allowChatImport`.
+         * Off by default; the endpoint itself also stays off until both
+         * `contextHub.enabled` and `contextHub.mcp.enabled` are turned on.
+         */
+        readOnly: z.boolean().default(false),
         /** Lets a connected client turn an archived conversation into a MindFerry chat
          *  via `open_in_chat` — "Continue in chat" by prompt. Off by default. */
         allowChatImport: z.boolean().default(false),

@@ -10,7 +10,7 @@ import type {
 } from './store';
 import type { HubThread, HubMessage, HubProvider } from '../thread';
 import type { EmbeddingProvider } from './embeddings';
-import { buildThreadFromArchiveInput, summarize } from './store';
+import { buildThreadFromArchiveInput, countNoteTaxonomy, summarize } from './store';
 import { cosineSimilarity } from './embeddings';
 import { snippetAround } from './snippet';
 import { hubThreadId } from '../thread';
@@ -85,6 +85,7 @@ export type HubStoreMethods = Pick<
   | 'getHubThread'
   | 'searchHubThreads'
   | 'listHubNotes'
+  | 'getHubNote'
   | 'appendHubNote'
   | 'searchHubNotes'
 >;
@@ -197,6 +198,16 @@ export function createHubMongoStore(options: HubMongoStoreOptions): HubStore {
 
     async searchNotes(query: string, limit: number): Promise<HubNote[]> {
       return methods.searchHubNotes(userId, query, limit);
+    },
+
+    async getNote(id: string): Promise<HubNote | undefined> {
+      const record = await methods.getHubNote(userId, id);
+      return record ?? undefined;
+    },
+
+    async listNoteTaxonomy() {
+      // Counts only: note bodies are read to reach source/category and never leave this call.
+      return countNoteTaxonomy(await methods.listHubNotes(userId));
     },
 
     async appendNote(note: HubNoteInput): Promise<HubNote> {

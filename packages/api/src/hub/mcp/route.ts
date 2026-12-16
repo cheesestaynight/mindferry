@@ -40,6 +40,24 @@ export const contextHubMcpLimiter: RequestHandler = rateLimit({
   keyGenerator: (req) => contextHubMcpRateLimitKey(req as ServerRequest),
 });
 
+/**
+ * One audit line per MCP request: who called, which JSON-RPC method, and for
+ * `tools/call` which tool — never the arguments, so a search query or note
+ * body does not land in the log. Batch bodies log one line per entry.
+ */
+export function hubMcpAuditLines(body: unknown, userId: string, readOnly: boolean): string[] {
+  const entries = Array.isArray(body) ? body : [body];
+  return entries.map((entry) => {
+    const record = (entry ?? {}) as { method?: unknown; params?: { name?: unknown } };
+    const method = typeof record.method === 'string' ? record.method : 'unknown';
+    const tool =
+      method === 'tools/call' && typeof record.params?.name === 'string'
+        ? record.params.name
+        : undefined;
+    return `[hubMcpAudit] user=${userId} method=${method}${tool ? ` tool=${tool}` : ''} readOnly=${readOnly}`;
+  });
+}
+
 export interface CreateContextHubMcpHandlerDeps {
   methods: HubStoreMethods & Pick<HubMethods, 'linkHubThreadChats'>;
   /**
@@ -135,6 +153,10 @@ export function createContextHubMcpHandler(
     }
 
     const mcpConfig = req.config?.contextHub?.mcp;
+    const readOnly = mcpConfig?.readOnly === true;
+    for (const line of hubMcpAuditLines(req.body, userId, readOnly)) {
+      logger.info(line);
+    }
     const semanticSearch = buildSemanticSearchOptions(mcpConfig?.semanticSearch);
     const store = createHubMongoStore({ methods, userId, semanticSearch });
     const openInChat = buildOpenInChat(
@@ -150,6 +172,7 @@ export function createContextHubMcpHandler(
         body: req.body,
         options: {
           store,
+          readOnly,
           searchLimit: mcpConfig?.searchLimit,
           snippetLength: mcpConfig?.snippetLength,
           allowNotes: mcpConfig?.allowNotes,
