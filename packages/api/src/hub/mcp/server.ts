@@ -29,7 +29,14 @@ export interface HubMcpServerOptions {
   /** Ceiling for `search_context`; a larger request is clamped to it. */
   searchLimit?: number;
   snippetLength?: number;
-  /** When false, the hub is read-only and `append_note` is not registered. */
+  /**
+   * Read-only profile: no write tool is registered at all (`append_note`,
+   * `archive_thread`, `open_in_chat` stay absent whatever the allow flags
+   * say). This is the profile for outbound access from a user's own AI
+   * client; the library tools are read-only either way.
+   */
+  readOnly?: boolean;
+  /** When false, `append_note` is not registered. */
   allowNotes?: boolean;
   /** When false, `archive_thread` is not registered — a client can still read
    *  and write notes, but cannot add a full conversation to the archive. */
@@ -50,7 +57,13 @@ const asText = (text: string) => ({ content: [{ type: TEXT, text }] });
 
 function formatNoteMatch(note: HubNote, query: string, snippetLength: number): string {
   const at = note.text.toLowerCase().indexOf(query.trim().toLowerCase());
-  const meta = [note.createdAt.toISOString(), note.surface, note.sessionTag].filter(Boolean);
+  const meta = [
+    note.createdAt.toISOString(),
+    note.source,
+    note.category,
+    note.surface,
+    note.sessionTag,
+  ].filter(Boolean);
   const lines = [`- ${note.title}`, `  note: ${note.id}`, `  ${meta.join(' · ')}`];
   if (note.threadId) {
     lines.push(`  thread: ${note.threadId}`);
@@ -98,14 +111,18 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
     store,
     searchLimit = CONTEXT_HUB_DEFAULT_SEARCH_LIMIT,
     snippetLength = CONTEXT_HUB_DEFAULT_SNIPPET_LENGTH,
-    allowNotes = true,
-    allowArchive = true,
+    readOnly = false,
+    allowNotes: allowNotesOption = true,
+    allowArchive: allowArchiveOption = true,
     maxArchiveBytes = CONTEXT_HUB_DEFAULT_MAX_ARCHIVE_BYTES,
     openInChat,
     library,
     name = 'mindferry',
     version = '1.0.0',
   } = options;
+
+  const allowNotes = !readOnly && allowNotesOption;
+  const allowArchive = !readOnly && allowArchiveOption;
 
   const server = new McpServer({ name, version });
 
@@ -232,6 +249,8 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
       const rendered = notes.map((note) => {
         const meta = [
           note.createdAt.toISOString(),
+          note.source,
+          note.category,
           note.surface,
           note.sessionTag,
           note.threadId,
@@ -241,6 +260,56 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
       return asText(rendered.join('\n\n'));
     },
   );
+
+  server.registerTool(
+    'get_note',
+    {
+      title: 'Read one hub note',
+      description:
+        'Read one hub note in full by id — the id search_context or read_notes returned. Use it to open a note a search matched instead of re-reading every note.',
+      inputSchema: {
+        id: z.string().min(1).describe('Note id from search_context or read_notes'),
+      },
+    },
+    async ({ id }) => {
+      const note = await store.getNote(id);
+      if (!note) {
+        return asText(`No hub note has id "${id}".`);
+      }
+      const meta = [
+        note.createdAt.toISOString(),
+        note.source,
+        note.category,
+        note.surface,
+        note.sessionTag,
+        note.threadId,
+      ].filter(Boolean);
+      return asText(`## ${note.title}\n${meta.join(' · ')}\n\n${note.text}`);
+    },
+  );
+
+  const taxonomyTool = (kind: 'sources' | 'categories') =>
+    server.registerTool(
+      kind === 'sources' ? 'list_sources' : 'list_categories',
+      {
+        title: kind === 'sources' ? 'List note sources' : 'List note categories',
+        description:
+          kind === 'sources'
+            ? 'List the origin systems (source values) across the hub notes, with how many notes each has — a map of where the archive came from before searching it.'
+            : 'List the project/topic categories across the hub notes, with how many notes each has — a map of what the archive covers before searching it.',
+        inputSchema: {},
+      },
+      async () => {
+        const taxonomy = await store.listNoteTaxonomy();
+        const rows = taxonomy[kind];
+        if (rows.length === 0) {
+          return asText(`No hub note carries a ${kind === 'sources' ? 'source' : 'category'} yet.`);
+        }
+        return asText(rows.map((row) => `- ${row.value}: ${row.count}`).join('\n'));
+      },
+    );
+  taxonomyTool('sources');
+  taxonomyTool('categories');
 
   if (allowNotes) {
     server.registerTool(
@@ -362,7 +431,7 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
     );
   }
 
-  if (openInChat) {
+  if (openInChat && !readOnly) {
     server.registerTool(
       'open_in_chat',
       {

@@ -7,7 +7,7 @@ import type {
   HubArchiveThreadInput,
 } from './store';
 import type { HubThread } from '../thread';
-import { buildThreadFromArchiveInput, summarize } from './store';
+import { buildThreadFromArchiveInput, countNoteTaxonomy, summarize } from './store';
 import { hubThreadId, threadText } from '../thread';
 import { snippetAround } from './snippet';
 
@@ -83,6 +83,14 @@ export function createHubMemoryStore(options: HubMemoryStoreOptions = {}): HubSt
         .filter((note) => `${note.title}\n${note.text}`.toLowerCase().includes(needle))
         .reverse()
         .slice(0, limit);
+    },
+
+    async getNote(id: string) {
+      return notes.find((note) => note.id === id);
+    },
+
+    async listNoteTaxonomy() {
+      return countNoteTaxonomy(notes);
     },
 
     async appendNote(note: HubNoteInput): Promise<HubNote> {

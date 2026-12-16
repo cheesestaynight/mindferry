@@ -5,6 +5,7 @@ import {
   isContextHubMcpEnabled,
   contextHubMcpRateLimitKey,
   buildSemanticSearchOptions,
+  hubMcpAuditLines,
 } from './route';
 
 describe('isContextHubMcpEnabled', () => {
@@ -78,6 +79,7 @@ describe('createContextHubMcpHandler', () => {
     getHubThread: jest.fn(),
     searchHubThreads: jest.fn(),
     listHubNotes: jest.fn(),
+    getHubNote: jest.fn(),
     searchHubNotes: jest.fn(),
     appendHubNote: jest.fn(),
     linkHubThreadChats: jest.fn(),
@@ -114,6 +116,37 @@ describe('createContextHubMcpHandler', () => {
     await handler(req, res as unknown as import('express').Response);
 
     expect(res.status).toHaveBeenCalledWith(401);
+  });
+});
+
+describe('hubMcpAuditLines', () => {
+  it('logs user, method and tool — never the arguments', () => {
+    const lines = hubMcpAuditLines(
+      {
+        jsonrpc: '2.0',
+        method: 'tools/call',
+        params: { name: 'search_library', arguments: { query: 'secret query text' } },
+      },
+      'user-a',
+      true,
+    );
+
+    expect(lines).toEqual([
+      '[hubMcpAudit] user=user-a method=tools/call tool=search_library readOnly=true',
+    ]);
+    expect(lines[0]).not.toContain('secret query text');
+  });
+
+  it('logs one line per batch entry and tolerates a malformed body', () => {
+    expect(
+      hubMcpAuditLines([{ method: 'initialize' }, { method: 'tools/list' }], 'user-b', false),
+    ).toEqual([
+      '[hubMcpAudit] user=user-b method=initialize readOnly=false',
+      '[hubMcpAudit] user=user-b method=tools/list readOnly=false',
+    ]);
+    expect(hubMcpAuditLines(undefined, 'user-b', false)).toEqual([
+      '[hubMcpAudit] user=user-b method=unknown readOnly=false',
+    ]);
   });
 });
 

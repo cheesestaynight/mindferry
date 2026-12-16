@@ -39,8 +39,42 @@ export interface HubNoteInput {
   /** Anchors the note to a thread when the writer knows which one it is about. */
   threadId?: string;
   surface?: HubNoteSurface;
+  /** Origin system, free string (muse, claude-ai, agent-ops, ...). */
+  source?: string;
+  /** Project/topic grouping. */
+  category?: string;
   /** Distinguishes one session from another of the same surface. */
   sessionTag?: string;
+}
+
+/** One source/category value with how many of the user's notes carry it. */
+export interface HubTaxonomyCount {
+  value: string;
+  count: number;
+}
+
+export interface HubNoteTaxonomy {
+  sources: HubTaxonomyCount[];
+  categories: HubTaxonomyCount[];
+}
+
+/** Counts source/category values over notes, most-used first. Notes without a value are not counted. */
+export function countNoteTaxonomy(
+  notes: ReadonlyArray<Pick<HubNote, 'source' | 'category'>>,
+): HubNoteTaxonomy {
+  const count = (pick: (note: Pick<HubNote, 'source' | 'category'>) => string | undefined) => {
+    const counts = new Map<string, number>();
+    for (const note of notes) {
+      const value = pick(note)?.trim();
+      if (value) {
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .map(([value, n]) => ({ value, count: n }))
+      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  };
+  return { sources: count((n) => n.source), categories: count((n) => n.category) };
 }
 
 export interface HubNote extends HubNoteInput {
@@ -88,6 +122,10 @@ export interface HubStore {
   appendNote(note: HubNoteInput): Promise<HubNote>;
   /** Notes matching `query` in title or body, best match first. */
   searchNotes(query: string, limit: number): Promise<HubNote[]>;
+  /** One note by id, or undefined when the user has no such note. */
+  getNote(id: string): Promise<HubNote | undefined>;
+  /** Source/category values across the user's notes, with counts. */
+  listNoteTaxonomy(): Promise<HubNoteTaxonomy>;
   /** Archives a full, verbatim conversation submitted by an MCP client — the
    *  live-connector counterpart to "Save to MindFerry" and the file importer,
    *  neither of which an external client can reach. */
