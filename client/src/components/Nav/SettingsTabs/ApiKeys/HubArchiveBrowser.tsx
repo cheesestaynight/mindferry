@@ -20,7 +20,14 @@ import type {
   TListHubThreadsResponse,
 } from 'librechat-data-provider';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { HUB_SURFACES, SURFACE_LABEL_KEYS, matchesSurface, surfaceOf } from './surface';
+import {
+  HUB_SURFACES,
+  SURFACE_LABEL_KEYS,
+  matchesSurface,
+  sourceLabel,
+  surfaceOf,
+  taxonomyLabel,
+} from './surface';
 import { useListHubThreadsQuery, useListHubNotesQuery } from '~/data-provider';
 import HubThreadDetail from './HubThreadDetail';
 import HubNoteList from './HubNoteList';
@@ -38,7 +45,11 @@ function ThreadRow({ thread, onSelect }: { thread: THubThreadSummary; onSelect: 
       >
         <span className="text-text-primary text-sm font-medium">{thread.title}</span>
         <span className="text-text-secondary text-xs">
-          {localize(SURFACE_LABEL_KEYS[surfaceOf(thread.surface)])} · {thread.provider} ·{' '}
+          {localize(SURFACE_LABEL_KEYS[surfaceOf(thread.surface)])} · {thread.provider}
+          {taxonomyLabel(thread.source, thread.category)
+            ? ` · ${taxonomyLabel(thread.source, thread.category)}`
+            : ''}{' '}
+          ·{' '}
           {new Date(thread.updatedAt).toLocaleString()} ·{' '}
           {localize('com_ui_context_hub_browse_message_count', { 0: thread.messageCount })}
         </span>
@@ -53,11 +64,13 @@ function ThreadRow({ thread, onSelect }: { thread: THubThreadSummary; onSelect: 
 type ThreadsSectionProps = {
   query: string;
   threadsQuery: UseQueryResult<TListHubThreadsResponse>;
+  /** Only threads from this archive source, when set. */
+  source?: string;
   onSelect: (id: string) => void;
 };
 
 /** Early-returns instead of a nested ternary for the loading/error/empty/list states. */
-function ThreadsSection({ query, threadsQuery, onSelect }: ThreadsSectionProps) {
+function ThreadsSection({ query, threadsQuery, source, onSelect }: ThreadsSectionProps) {
   const localize = useLocalize();
 
   if (threadsQuery.isLoading) {
@@ -75,7 +88,9 @@ function ThreadsSection({ query, threadsQuery, onSelect }: ThreadsSectionProps) 
     );
   }
 
-  const threads = threadsQuery.data?.threads ?? [];
+  const threads = (threadsQuery.data?.threads ?? []).filter(
+    (thread) => source === undefined || thread.source === source,
+  );
   if (threads.length === 0) {
     return (
       <p className="text-text-secondary py-6 text-center text-sm">
@@ -154,6 +169,7 @@ export default function HubArchiveBrowser({
   const [ownQuery, setOwnQuery] = useState('');
   const query = hostQuery ?? ownQuery;
   const [surface, setSurface] = useState<THubSurface | undefined>(undefined);
+  const [source, setSource] = useState<string | undefined>(undefined);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [tab, setTab] = useState<ArchiveTab>('chats');
 
@@ -163,8 +179,21 @@ export default function HubArchiveBrowser({
   );
   const notesQuery = useListHubNotesQuery();
 
-  const notes = (notesQuery.data?.notes ?? [])
-    .filter((note) => matchesQuery(note, query) && matchesSurface(note.surface, surface))
+  const allNotes = notesQuery.data?.notes ?? [];
+  const sources = [
+    ...new Set(
+      [...allNotes, ...(threadsQuery.data?.threads ?? [])]
+        .map((row) => row.source)
+        .filter((value): value is string => value != null),
+    ),
+  ].sort();
+  const notes = allNotes
+    .filter(
+      (note) =>
+        matchesQuery(note, query) &&
+        matchesSurface(note.surface, surface) &&
+        (source === undefined || note.source === source),
+    )
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
   const threadCount = threadsQuery.data?.threads.length ?? 0;
@@ -228,6 +257,35 @@ export default function HubArchiveBrowser({
           </Button>
         ))}
       </div>
+      {sources.length > 1 && (
+        <div
+          role="group"
+          aria-label={localize('com_ui_context_hub_browse_source_filter_label')}
+          className="flex flex-wrap gap-2"
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            aria-pressed={source === undefined}
+            className={source === undefined ? 'bg-surface-active' : undefined}
+            onClick={() => setSource(undefined)}
+          >
+            {localize('com_ui_context_hub_browse_filter_all')}
+          </Button>
+          {sources.map((option) => (
+            <Button
+              key={option}
+              variant="outline"
+              size="sm"
+              aria-pressed={source === option}
+              className={source === option ? 'bg-surface-active' : undefined}
+              onClick={() => setSource(option)}
+            >
+              {sourceLabel(option)}
+            </Button>
+          ))}
+        </div>
+      )}
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(value as ArchiveTab)}
@@ -248,6 +306,7 @@ export default function HubArchiveBrowser({
           <ThreadsSection
             query={query}
             threadsQuery={threadsQuery}
+            source={source}
             onSelect={setSelectedThreadId}
           />
         </TabsContent>

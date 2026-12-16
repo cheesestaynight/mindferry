@@ -302,6 +302,33 @@ describe('notes', () => {
     expect(notes[0].text).toBe('No live sync; import exports instead.');
   });
 
+  it('carries source and category through append, list, and thread upsert', async () => {
+    await methods.appendHubNote(userA, {
+      title: 'Taxonomy',
+      text: 'From Muse.',
+      source: 'muse',
+      category: 'Boetha & MindFerry',
+    });
+    await methods.upsertHubThread(
+      userA,
+      thread({
+        id: 'muse:t1',
+        provider: 'muse',
+        sourceId: 't1',
+        source: 'muse',
+        category: 'Ops',
+      }),
+    );
+
+    const notes = await methods.listHubNotes(userA);
+    const listed = await methods.listHubThreads(userA, 10);
+
+    expect(notes[0].source).toBe('muse');
+    expect(notes[0].category).toBe('Boetha & MindFerry');
+    expect(listed[0].source).toBe('muse');
+    expect(listed[0].category).toBe('Ops');
+  });
+
   it('returns only the notes anchored to the requested thread', async () => {
     await methods.appendHubNote(userA, { title: 'Anchored', text: 'a', threadId: 'claude:c1' });
     await methods.appendHubNote(userA, { title: 'Floating', text: 'b' });

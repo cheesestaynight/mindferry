@@ -10,6 +10,10 @@ export interface IHubNote extends Document {
   threadId?: string;
   /** Which client wrote this note — claude.ai web, Claude Code, an external agent, or unspecified. */
   surface?: HubNoteSurface;
+  /** Origin system, free string (muse, claude-ai, claude-code, agent-ops, chatgpt, ...). */
+  source?: string;
+  /** Project/topic grouping. */
+  category?: string;
   sessionTag?: string;
   createdAt: Date;
   tenantId?: string;
@@ -26,6 +30,8 @@ const hubNoteSchema: Schema<IHubNote> = new Schema({
   text: { type: String, required: true },
   threadId: { type: String, index: true },
   surface: { type: String, enum: ['chat', 'code', 'agent', 'other'] },
+  source: { type: String, maxlength: 100, index: true },
+  category: { type: String, maxlength: 100 },
   sessionTag: { type: String, maxlength: 200 },
   createdAt: { type: Date, required: true, default: Date.now },
   tenantId: { type: String, index: true },

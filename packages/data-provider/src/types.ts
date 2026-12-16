@@ -629,6 +629,10 @@ export type THubThreadSummary = {
   provider: string;
   /** Which client held the conversation; absent for imported exports, which read as `chat`. */
   surface?: THubSurface;
+  /** Origin system, free string (muse, claude-ai, claude-code, agent-ops, chatgpt, ...). */
+  source?: string;
+  /** Project/topic grouping. */
+  category?: string;
   title: string;
   createdAt: string;
   updatedAt: string;
@@ -658,6 +662,8 @@ export type THubThread = {
   id: string;
   provider: string;
   surface?: THubSurface;
+  source?: string;
+  category?: string;
   sourceId: string;
   title: string;
   createdAt: string;
@@ -672,6 +678,8 @@ export type THubNote = {
   text: string;
   threadId?: string;
   surface?: THubSurface;
+  source?: string;
+  category?: string;
   sessionTag?: string;
   createdAt: string;
 };

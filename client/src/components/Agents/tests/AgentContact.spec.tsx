@@ -44,10 +44,11 @@ describe('AgentContact', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('renders no-contact text when no contact is available', () => {
+  it('renders nothing when no contact is available', () => {
     render(<AgentContact agent={{ support_contact: {}, owner_contact: undefined }} />);
 
-    expect(screen.getByText('No contact available')).toBeInTheDocument();
+    expect(screen.queryByText('No contact available')).not.toBeInTheDocument();
+    expect(screen.queryByText('Contact:')).not.toBeInTheDocument();
   });
 
   it('omits missing contact information in compact card footers', () => {

@@ -104,7 +104,7 @@ describe('Landing agent contact', () => {
     mockAssistantMap = undefined;
   });
 
-  it('shows contact for the selected agent from agentsMap', () => {
+  it('does not show owner contact for the selected agent on the landing screen', () => {
     mockConversation = {
       endpoint: 'agents',
       agent_id: 'agent-1',
@@ -122,9 +122,8 @@ describe('Landing agent contact', () => {
 
     expect(screen.getByText('Portal Remote Agent')).toBeInTheDocument();
     expect(screen.getByText('Remote Agent Showcase')).toBeInTheDocument();
-    expect(screen.getByText('Contact:')).toBeInTheDocument();
-    expect(screen.getByText('Owner User')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Owner User' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Contact:')).not.toBeInTheDocument();
+    expect(screen.queryByText('Owner User')).not.toBeInTheDocument();
   });
 
   it('renders the email link without inline baseline space beside the contact label', () => {
