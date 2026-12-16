@@ -420,6 +420,22 @@ describe('notes', () => {
     expect(note.surface).toBeUndefined();
     expect(note.sessionTag).toBeUndefined();
   });
+
+  it('counts and deletes notes by source, scoped to the owner', async () => {
+    await methods.appendHubNote(userA, { title: 'Sample one', text: 'a', source: 'sample' });
+    await methods.appendHubNote(userA, { title: 'Sample two', text: 'b', source: 'sample' });
+    await methods.appendHubNote(userA, { title: 'Own note', text: 'c', source: 'muse' });
+    await methods.appendHubNote(userB, { title: 'Their sample', text: 'd', source: 'sample' });
+
+    expect(await methods.countHubNotes(userA)).toBe(3);
+    expect(await methods.countHubNotes(userA, 'sample')).toBe(2);
+    expect(await methods.countHubNotes(userB, 'sample')).toBe(1);
+
+    expect(await methods.deleteHubNotesBySource(userA, 'sample')).toBe(2);
+    expect(await methods.countHubNotes(userA)).toBe(1);
+    expect(await methods.countHubNotes(userB, 'sample')).toBe(1);
+    expect(await methods.deleteHubNotesBySource(userA, 'sample')).toBe(0);
+  });
 });
 
 describe('deleteAllHubData', () => {

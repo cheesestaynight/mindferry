@@ -127,6 +127,46 @@ agentBridge:
 interface:
   marketplace:
     use: false
+  # MindFerry design language (Vincent, 2026-12-15): indigo ink accent
+  # (#33418c light, #4c5ab8 dark buttons, #aab6ff dark accent text) on warm
+  # paper surfaces. Serif headlines and spacious density live in the landing
+  # and guided empty state components. Citation chips and the sources panel
+  # should reuse these accent tokens rather than hard-coding colors.
+  theme:
+    version: 1
+    name: mindferry
+    modes:
+      light:
+        colors:
+          rgb-accent-primary: '51 65 140'
+          rgb-accent-primary-hover: '40 51 110'
+          rgb-link: '51 65 140'
+          rgb-link-hover: '40 51 110'
+          rgb-link-prose: '51 65 140'
+          rgb-surface-submit: '51 65 140'
+          rgb-surface-submit-hover: '40 51 110'
+          rgb-button-primary: '51 65 140'
+          rgb-button-primary-hover: '40 51 110'
+          rgb-surface-inverted: '51 65 140'
+          rgb-surface-inverted-hover: '40 51 110'
+          rgb-surface-inverted-pressed: '33 42 92'
+          rgb-surface-primary: '255 253 248'
+          rgb-surface-chat: '247 244 238'
+          rgb-surface-secondary: '247 244 238'
+      dark:
+        colors:
+          rgb-accent-primary: '170 182 255'
+          rgb-accent-primary-hover: '195 203 255'
+          rgb-link: '170 182 255'
+          rgb-link-hover: '195 203 255'
+          rgb-surface-submit: '76 90 184'
+          rgb-surface-submit-hover: '93 108 201'
+          rgb-button-primary: '76 90 184'
+          rgb-button-primary-hover: '93 108 201'
+          rgb-surface-inverted: '76 90 184'
+          rgb-surface-inverted-hover: '93 108 201'
+          rgb-surface-inverted-pressed: '63 76 163'
+          rgb-text-inverted: '255 255 255'
 
 # Balance (token-credit meter) - the AI usage meter for billing.
 # Per-plan monthly allowances (Free 500,000; Pro/Founding 5,000,000 tokenCredits)

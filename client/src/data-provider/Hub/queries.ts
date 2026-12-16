@@ -46,6 +46,23 @@ export const useGetHubThreadQuery = (
   );
 };
 
+/** Whether the caller has sample notes, own notes, or neither — drives the guided empty state. */
+export const useHubSampleStatusQuery = (
+  config?: UseQueryOptions<t.THubSampleStatus>,
+): QueryObserverResult<t.THubSampleStatus> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<t.THubSampleStatus>(
+    [QueryKeys.hubSampleNotes],
+    () => dataService.getHubSampleStatus(),
+    {
+      refetchOnWindowFocus: false,
+      staleTime: 5 * 60 * 1000,
+      ...config,
+      enabled: (config?.enabled ?? true) === true && queriesEnabled,
+    },
+  );
+};
+
 export const useListHubNotesQuery = (
   threadId?: string,
   config?: UseQueryOptions<t.TListHubNotesResponse>,
