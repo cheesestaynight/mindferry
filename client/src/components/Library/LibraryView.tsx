@@ -29,6 +29,7 @@ import {
   useUploadLibraryFileMutation,
 } from '~/data-provider';
 import { READING_STATUS_LABEL, READING_STATUSES } from './readingStatusConstants';
+import { trackFirstLibrarySearch } from '~/utils/analytics';
 import { SubscriptionBanner } from '~/components/Pricing';
 import RaindropSyncButton from './RaindropSyncButton';
 import SkyloomSyncButton from './SkyloomSyncButton';
@@ -296,6 +297,12 @@ export default function LibraryView() {
   const searchInput = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const query = useDebounce(search.trim(), 300);
+
+  useEffect(() => {
+    if (query) {
+      trackFirstLibrarySearch();
+    }
+  }, [query]);
 
   const documents = useLibraryDocumentsQuery(
     query

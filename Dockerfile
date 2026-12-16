@@ -58,6 +58,10 @@ RUN \
 COPY --chown=node:node . .
 
 ARG VITE_MCP_SANDBOX_URL=
+# PostHog analytics, default off. Set all three at image build time to enable.
+ARG VITE_POSTHOG_ENABLED=
+ARG VITE_POSTHOG_KEY=
+ARG VITE_POSTHOG_HOST=
 RUN \
     # React client build with configurable memory
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run frontend && \

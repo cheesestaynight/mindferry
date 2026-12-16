@@ -7,6 +7,7 @@ import { useRegisterUserMutation } from 'librechat-data-provider/react-query';
 import { ThemeContext, SecretInput, Spinner, Button, Input, isDark } from '@librechat/client';
 import type { TRegisterUser, TError } from 'librechat-data-provider';
 import type { TLoginLayoutContext } from '~/common';
+import { captureFunnelEvent, FUNNEL_EVENTS } from '~/utils/analytics';
 import { useLocalize, TranslationKeys } from '~/hooks';
 import { ErrorMessage } from './ErrorMessage';
 import LegalConsent from './LegalConsent';
@@ -50,6 +51,9 @@ const Registration: React.FC = () => {
       setIsSubmitting(true);
     },
     onSuccess: () => {
+      captureFunnelEvent(FUNNEL_EVENTS.inviteAccepted, {
+        method: token ? 'invite' : 'open',
+      });
       setIsSubmitting(false);
       setCountdown(3);
       const timer = setInterval(() => {

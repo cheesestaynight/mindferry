@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { dataService } from 'librechat-data-provider';
-import { useGetBillingPlans, useGetBillingSubscription } from '~/data-provider';
-import { useLocalize } from '~/hooks';
 import { Button, Skeleton } from '@librechat/client';
+import { dataService } from 'librechat-data-provider';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { TBillingPlanId } from 'librechat-data-provider';
+import { useGetBillingPlans, useGetBillingSubscription } from '~/data-provider';
+import { captureFunnelEvent, FUNNEL_EVENTS } from '~/utils/analytics';
+import { useLocalize } from '~/hooks';
 
 type Interval = 'monthly' | 'yearly';
 
@@ -23,6 +24,7 @@ export function PricingRoute() {
   const startCheckout = async (plan: 'pro' | 'founding') => {
     setError(null);
     setPendingPlan(plan);
+    captureFunnelEvent(FUNNEL_EVENTS.checkoutStarted, { plan, interval });
     try {
       const { url } = await dataService.createBillingCheckout({ plan, interval });
       window.location.href = url;
