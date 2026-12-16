@@ -221,7 +221,7 @@ export default function Landing({ centerFormOnLanding }: { centerFormOnLanding: 
         />
         {selectedAgent && !isTemporary && (
           <AgentContact
-            agent={selectedAgent}
+            agent={{ support_contact: selectedAgent.support_contact }}
             className="animate-fadeIn mt-2 max-w-md justify-center text-center text-sm"
           />
         )}

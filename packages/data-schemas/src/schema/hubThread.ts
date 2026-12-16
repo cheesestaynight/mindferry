@@ -29,6 +29,10 @@ export interface IHubThread extends Document {
   provider: string;
   /** Which client the conversation came from; absent for imported exports. */
   surface?: 'chat' | 'code' | 'agent' | 'other';
+  /** Origin system, free string (muse, claude-ai, claude-code, agent-ops, chatgpt, ...). */
+  source?: string;
+  /** Project/topic grouping. */
+  category?: string;
   sourceId: string;
   title: string;
   createdAt: Date;
@@ -76,6 +80,8 @@ const hubThreadSchema: Schema<IHubThread> = new Schema(
     id: { type: String, required: true },
     provider: { type: String, required: true, index: true },
     surface: { type: String, enum: ['chat', 'code', 'agent', 'other'] },
+    source: { type: String, maxlength: 100, index: true },
+    category: { type: String, maxlength: 100 },
     sourceId: { type: String, required: true },
     title: { type: String, required: true },
     createdAt: { type: Date, required: true },

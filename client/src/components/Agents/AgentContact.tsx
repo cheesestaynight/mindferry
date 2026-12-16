@@ -36,11 +36,11 @@ export default function AgentContact({
 }: AgentContactProps) {
   const localize = useLocalize();
   const contact = resolveAgentContact(agent);
-  if (compact && !contact) {
+  if (!contact) {
     return null;
   }
 
-  const label = contact?.name || contact?.email || localize('com_agents_no_contact_available');
+  const label = contact.name || contact.email;
 
   return (
     <div

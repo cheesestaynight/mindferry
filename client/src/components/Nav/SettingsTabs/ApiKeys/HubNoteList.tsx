@@ -12,7 +12,7 @@ import type { THubNote, THubContinueRequest } from 'librechat-data-provider';
 import { useContinueHubNoteMutation } from '~/data-provider';
 import DeleteNoteButton from './DeleteNoteButton';
 import { NotificationSeverity } from '~/common';
-import { SURFACE_LABEL_KEYS } from './surface';
+import { SURFACE_LABEL_KEYS, taxonomyLabel } from './surface';
 import { useLocalize } from '~/hooks';
 import { cn } from '~/utils';
 
@@ -66,6 +66,9 @@ function NoteRow({ note, continueTarget, onContinued, onOpenThread }: NoteRowPro
               <span className="text-text-secondary text-xs">
                 {new Date(note.createdAt).toLocaleString()}
                 {note.surface != null ? ` · ${localize(SURFACE_LABEL_KEYS[note.surface])}` : ''}
+                {taxonomyLabel(note.source, note.category)
+                  ? ` · ${taxonomyLabel(note.source, note.category)}`
+                  : ''}
               </span>
               {!open && (
                 <span className="text-text-tertiary line-clamp-2 text-xs break-words">

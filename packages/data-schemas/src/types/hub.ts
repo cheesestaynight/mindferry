@@ -33,6 +33,10 @@ export interface HubThreadRecord {
   provider: string;
   /** Which client the conversation came from; absent for imported exports, which read as `chat`. */
   surface?: HubNoteSurface;
+  /** Origin system, free string (muse, claude-ai, claude-code, agent-ops, chatgpt, ...). */
+  source?: string;
+  /** Project/topic grouping. */
+  category?: string;
   sourceId: string;
   title: string;
   createdAt: Date;
@@ -52,6 +56,8 @@ export interface HubThreadSearchResult {
   id: string;
   provider: string;
   surface?: HubNoteSurface;
+  source?: string;
+  category?: string;
   title: string;
   createdAt: Date;
   updatedAt: Date;
@@ -81,6 +87,10 @@ export interface HubNoteInput {
   text: string;
   threadId?: string;
   surface?: HubNoteSurface;
+  /** Origin system, free string; new sources need no migration. */
+  source?: string;
+  /** Project/topic grouping. */
+  category?: string;
   /** Free text distinguishing one session from another of the same surface,
    *  e.g. a Claude Code working directory or a scheduled task's name. */
   sessionTag?: string;
