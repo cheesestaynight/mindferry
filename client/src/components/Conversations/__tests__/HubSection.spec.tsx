@@ -107,9 +107,9 @@ describe('HubSection', () => {
   it('lists the archived conversations from other clients, leaving out chats still in the list', () => {
     const { getByText, getByRole } = render(<ArchivePanel />);
 
-    expect(getByRole('region', { name: 'Claude.ai & Claude Code' })).toBeInTheDocument();
+    expect(getByRole('region', { name: 'Archived chats & notes' })).toBeInTheDocument();
     expect(getByText('A Claude Code session')).toBeInTheDocument();
-    expect(getByText(/^Claude Code · mindferry/)).toBeInTheDocument();
+    expect(getByText(/^Code · mindferry/)).toBeInTheDocument();
     expect(mockUseListHubThreadsQuery).toHaveBeenLastCalledWith(
       expect.objectContaining({ excludeLive: true }),
       expect.anything(),
@@ -128,7 +128,7 @@ describe('HubSection', () => {
 
   it('collapses and expands under its heading', () => {
     const { getByRole, queryByText } = render(<ArchivePanel />);
-    const heading = getByRole('button', { name: 'Claude.ai & Claude Code' });
+    const heading = getByRole('button', { name: 'Archived chats & notes' });
 
     expect(heading).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(heading);

@@ -21,6 +21,9 @@ jest.mock('~/hooks/AuthContext', () => ({
 jest.mock('~/data-provider', () => ({
   useGetMessagesByConvoId: () => ({ data: null, isLoading: false, isFetching: false }),
   useProjectQuery: () => ({ data: undefined }),
+  useHubSampleStatusQuery: () => ({ data: undefined, isLoading: true, isError: false }),
+  useAddHubSampleNotesMutation: () => ({ mutate: jest.fn(), isPending: false, isError: false }),
+  useRemoveHubSampleNotesMutation: () => ({ mutate: jest.fn(), isPending: false, isError: false }),
 }));
 
 /**
@@ -37,6 +40,7 @@ jest.mock('~/hooks', () => ({
   useQueueDrain: jest.fn(),
   useQueuedTurnReveal: jest.fn(),
   useScrollbarGutterSeed: jest.fn(),
+  useSubmitMessage: () => ({ submitMessage: jest.fn() }),
 }));
 
 jest.mock('../Presentation', () => ({
