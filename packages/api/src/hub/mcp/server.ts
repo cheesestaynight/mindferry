@@ -15,6 +15,7 @@ import { registerLibraryMcpTools } from '../../library/mcp';
 import { HUB_PROVIDERS, HUB_SURFACES } from '../thread';
 import { HubArchiveInputError } from './store';
 import { snippetAround } from './snippet';
+import { buildLinkIndex } from '../links';
 
 /**
  * The hub's MCP surface. One server serves every client that speaks MCP — a
@@ -272,7 +273,7 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
       },
     },
     async ({ id }) => {
-      const note = await store.getNote(id);
+      const [note, all] = await Promise.all([store.getNote(id), store.listNotes()]);
       if (!note) {
         return asText(`No hub note has id "${id}".`);
       }
@@ -284,7 +285,24 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
         note.sessionTag,
         note.threadId,
       ].filter(Boolean);
-      return asText(`## ${note.title}\n${meta.join(' · ')}\n\n${note.text}`);
+      const links = buildLinkIndex(
+        all.map((entry) => ({ id: entry.id, title: entry.title, body: entry.text })),
+      ).get(note.id);
+      const sections = [`## ${note.title}\n${meta.join(' · ')}\n\n${note.text}`];
+      if (links && (links.outgoing.length || links.backlinks.length || links.unresolved.length)) {
+        const lines = ['### Links'];
+        if (links.outgoing.length) {
+          lines.push(`- Links to: ${links.outgoing.map((t) => `[[${t}]]`).join(', ')}`);
+        }
+        if (links.backlinks.length) {
+          lines.push(`- Backlinks: ${links.backlinks.map((t) => `[[${t}]]`).join(', ')}`);
+        }
+        if (links.unresolved.length) {
+          lines.push(`- Unresolved: ${links.unresolved.map((t) => `[[${t}]]`).join(', ')}`);
+        }
+        sections.push(lines.join('\n'));
+      }
+      return asText(sections.join('\n\n'));
     },
   );
 

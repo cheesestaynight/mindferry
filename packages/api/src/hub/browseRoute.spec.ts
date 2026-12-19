@@ -321,6 +321,28 @@ describe('createHubListNotesHandler', () => {
 
     expect(listHubNotes).toHaveBeenCalledWith('user-a', 'claude:c1');
   });
+
+  it('attaches outgoing, backlink and unresolved wikilinks to each note', async () => {
+    const notes = [
+      { id: 'n1', title: 'Alpha', text: 'See [[Beta]] and [[Ghost]].' },
+      { id: 'n2', title: 'Beta', text: 'Back to [[Alpha]].' },
+    ];
+    listHubNotes.mockResolvedValueOnce(notes);
+    const req = fakeReq();
+    const res = fakeRes();
+
+    await handler(req, res as unknown as import('express').Response);
+
+    expect(res.json).toHaveBeenCalledWith({
+      notes: [
+        {
+          ...notes[0],
+          links: { outgoing: ['Beta', 'Ghost'], backlinks: ['Beta'], unresolved: ['Ghost'] },
+        },
+        { ...notes[1], links: { outgoing: ['Alpha'], backlinks: ['Alpha'], unresolved: [] } },
+      ],
+    });
+  });
 });
 
 describe('createHubDeleteNoteHandler', () => {

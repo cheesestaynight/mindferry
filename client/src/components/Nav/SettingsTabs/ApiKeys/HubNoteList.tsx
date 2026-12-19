@@ -118,6 +118,34 @@ function NoteRow({ note, continueTarget, onContinued, onOpenThread }: NoteRowPro
             <DeleteNoteButton note={note} />
           </div>
           <p className="text-text-primary text-sm break-words whitespace-pre-wrap">{note.text}</p>
+          {note.links != null &&
+            (note.links.outgoing.length > 0 ||
+              note.links.backlinks.length > 0 ||
+              note.links.unresolved.length > 0) && (
+              <div className="text-text-secondary space-y-0.5 text-xs break-words">
+                {note.links.outgoing.length > 0 && (
+                  <p>
+                    {localize('com_ui_context_hub_browse_note_links_to', {
+                      0: note.links.outgoing.join(', '),
+                    })}
+                  </p>
+                )}
+                {note.links.backlinks.length > 0 && (
+                  <p>
+                    {localize('com_ui_context_hub_browse_note_backlinks', {
+                      0: note.links.backlinks.join(', '),
+                    })}
+                  </p>
+                )}
+                {note.links.unresolved.length > 0 && (
+                  <p>
+                    {localize('com_ui_context_hub_browse_note_unresolved_links', {
+                      0: note.links.unresolved.join(', '),
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
         </CollapsibleContent>
       </Collapsible>
     </li>
