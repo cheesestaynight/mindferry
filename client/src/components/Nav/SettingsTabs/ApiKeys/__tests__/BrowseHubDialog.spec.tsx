@@ -147,7 +147,7 @@ describe('BrowseHubDialog', () => {
       const { getByRole, getByText } = render(<BrowseHubDialog />);
       fireEvent.click(getByRole('button', { name: 'Browse' }));
 
-      expect(getByText(/^Claude Code · mindferry/)).toBeInTheDocument();
+      expect(getByText(/^Code · mindferry/)).toBeInTheDocument();
       expect(getByText(/^Chat · mindferry/)).toBeInTheDocument();
     });
 
@@ -156,12 +156,12 @@ describe('BrowseHubDialog', () => {
       fireEvent.click(getByRole('button', { name: 'Browse' }));
       const filters = within(getByRole('group', { name: 'Filter by source' }));
 
-      fireEvent.click(filters.getByRole('button', { name: 'Claude Code' }));
+      fireEvent.click(filters.getByRole('button', { name: 'Code' }));
       expect(mockUseListHubThreadsQuery).toHaveBeenLastCalledWith(
         { q: undefined, limit: 50, surface: 'code' },
         expect.any(Object),
       );
-      expect(filters.getByRole('button', { name: 'Claude Code' })).toHaveAttribute(
+      expect(filters.getByRole('button', { name: 'Code' })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
@@ -199,7 +199,7 @@ describe('BrowseHubDialog', () => {
 
       fireEvent.click(
         within(getByRole('group', { name: 'Filter by source' })).getByRole('button', {
-          name: 'Claude Code',
+          name: 'Code',
         }),
       );
       openNotesTab(getByRole);
