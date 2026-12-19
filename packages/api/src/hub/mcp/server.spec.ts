@@ -168,6 +168,23 @@ describe('createHubMcpServer', () => {
       await close();
     });
 
+    it('appends outgoing, backlink and unresolved wikilinks', async () => {
+      const store = createHubMemoryStore();
+      const target = await store.appendNote({
+        title: 'Pricing decision',
+        text: 'See [[Sync notes]] and [[Missing note]].',
+      });
+      await store.appendNote({ title: 'Sync notes', text: 'Back to [[Pricing decision]].' });
+      const { client, close } = await connect({ store, readOnly: true });
+
+      const result = await call(client, 'get_note', { id: target.id });
+
+      expect(textOf(result)).toContain('Links to: [[Sync notes]], [[Missing note]]');
+      expect(textOf(result)).toContain('Backlinks: [[Sync notes]]');
+      expect(textOf(result)).toContain('Unresolved: [[Missing note]]');
+      await close();
+    });
+
     it('says so when the note does not exist', async () => {
       const { store } = await seeded();
       const { client, close } = await connect({ store, readOnly: true });

@@ -671,6 +671,13 @@ export type THubThread = {
   messages: THubMessage[];
 };
 
+/** Wikilink graph around one note, derived server-side from note text. */
+export type THubNoteLinks = {
+  outgoing: string[];
+  backlinks: string[];
+  unresolved: string[];
+};
+
 /** One row of `GET /api/hub/notes`. */
 export type THubNote = {
   id: string;
@@ -682,6 +689,7 @@ export type THubNote = {
   category?: string;
   sessionTag?: string;
   createdAt: string;
+  links?: THubNoteLinks;
 };
 
 /** Where a continued conversation should run; either may be omitted for the deployment's default. */

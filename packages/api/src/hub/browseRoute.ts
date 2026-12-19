@@ -6,6 +6,7 @@ import type { ServerRequest } from '../types/http';
 import type { HubSurface } from './thread';
 import { contextHubRateLimitKey } from './ratelimit';
 import { isContextHubEnabled } from './config';
+import { buildLinkIndex } from './links';
 import { HUB_SURFACES } from './thread';
 
 /**
@@ -249,8 +250,21 @@ export function createHubListNotesHandler(
     }
 
     const threadId = typeof req.query.threadId === 'string' ? req.query.threadId : undefined;
-    const notes = await methods.listHubNotes(userId, threadId);
-    res.status(200).json({ notes });
+    /* Backlinks span every note, so a thread-filtered list still needs the
+       full set to derive them; unfiltered, the list itself is that set. */
+    const [notes, all] = await Promise.all([
+      methods.listHubNotes(userId, threadId),
+      threadId ? methods.listHubNotes(userId) : Promise.resolve(undefined),
+    ]);
+    const index = buildLinkIndex(
+      (all ?? notes).map((note) => ({ id: note.id, title: note.title, body: note.text })),
+    );
+    res.status(200).json({
+      notes: notes.map((note) => ({
+        ...note,
+        links: index.get(note.id) ?? { outgoing: [], backlinks: [], unresolved: [] },
+      })),
+    });
   };
 }
 
