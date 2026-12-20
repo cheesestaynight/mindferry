@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"MindFerry Clipper","version":"0.1.0","description":"Clip pages and highlights into your MindFerry Library inbox.","permissions":["activeTab","scripting","storage"],"action":{"default_popup":"popup.html"},"host_permissions":["https://mindferry.boetha.com/*"]}

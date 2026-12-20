@@ -43,6 +43,7 @@ export interface HubNoteInput {
   source?: string;
   /** Project/topic grouping. */
   category?: string;
+  status?: 'proposed' | 'approved' | 'rejected';
   /** Distinguishes one session from another of the same surface. */
   sessionTag?: string;
 }

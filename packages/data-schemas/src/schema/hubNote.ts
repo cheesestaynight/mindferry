@@ -15,6 +15,8 @@ export interface IHubNote extends Document {
   /** Project/topic grouping. */
   category?: string;
   sessionTag?: string;
+  status?: 'proposed' | 'approved' | 'rejected';
+  reviewedAt?: Date;
   createdAt: Date;
   tenantId?: string;
 }
@@ -33,6 +35,8 @@ const hubNoteSchema: Schema<IHubNote> = new Schema({
   source: { type: String, maxlength: 100, index: true },
   category: { type: String, maxlength: 100 },
   sessionTag: { type: String, maxlength: 200 },
+  status: { type: String, enum: ['proposed', 'approved', 'rejected'], default: 'approved', index: true },
+  reviewedAt: { type: Date },
   createdAt: { type: Date, required: true, default: Date.now },
   tenantId: { type: String, index: true },
 });
