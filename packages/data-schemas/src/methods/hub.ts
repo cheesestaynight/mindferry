@@ -38,6 +38,7 @@ export interface HubMethods {
   appendHubNote: (userId: string, note: HubNoteInput) => Promise<HubNoteRecord>;
   /** Deletes one of the user's own notes; `false` when the id is malformed or names no note of theirs. */
   deleteHubNote: (userId: string, id: string) => Promise<boolean>;
+  updateHubNote: (userId: string, id: string, patch: { title?: string; text?: string }) => Promise<HubNoteRecord | null>;
   /** Best text match first; same term semantics as `searchHubThreads`. */
   searchHubNotes: (userId: string, query: string, limit: number) => Promise<HubNoteRecord[]>;
   /** How many of the user's notes carry `source`, or all of them when it is omitted. */
@@ -356,6 +357,15 @@ export function createHubMethods(mongoose: typeof import('mongoose')): HubMethod
     }
   }
 
+  async function updateHubNote(userId: string, id: string, patch: { title?: string; text?: string }): Promise<HubNoteRecord | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    const HubNote = mongoose.models.HubNote;
+    const doc = await HubNote.findOneAndUpdate(
+      { _id: new Types.ObjectId(id), userId: toObjectId(userId) },
+      { $set: patch }, { new: true }).lean() as unknown as IHubNote | null;
+    return doc ? toNoteRecord(doc) : null;
+  }
+
   async function countHubNotes(userId: string, source?: string): Promise<number> {
     try {
       const HubNote = mongoose.models.HubNote;
@@ -459,6 +469,7 @@ export function createHubMethods(mongoose: typeof import('mongoose')): HubMethod
     searchHubNotes,
     appendHubNote,
     deleteHubNote,
+    updateHubNote,
     countHubNotes,
     deleteHubNotesBySource,
     deleteAllHubData,

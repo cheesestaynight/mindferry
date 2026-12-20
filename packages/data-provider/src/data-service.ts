@@ -1574,6 +1574,12 @@ export function getHubThread(id: string): Promise<t.TGetHubThreadResponse> {
 export function deleteHubNote(id: string): Promise<void> {
   return request.delete(endpoints.hubNote(id));
 }
+export function createHubDailyNote(date: string): Promise<t.THubDailyNoteResponse> {
+  return request.post(endpoints.hubDailyNote(), { date });
+}
+export function updateHubNote(id: string, patch: { title?: string; text?: string }): Promise<t.THubUpdateNoteResponse> {
+  return request.patch(endpoints.hubNote(id), patch);
+}
 
 export function listHubNotes(threadId?: string): Promise<t.TListHubNotesResponse> {
   const suffix = threadId ? `?threadId=${encodeURIComponent(threadId)}` : '';

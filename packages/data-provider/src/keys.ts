@@ -185,6 +185,8 @@ export enum MutationKeys {
   continueHubThread = 'continueHubThread',
   continueHubNote = 'continueHubNote',
   deleteHubNote = 'deleteHubNote',
+  createHubDailyNote = 'createHubDailyNote',
+  updateHubNote = 'updateHubNote',
   addHubSampleNotes = 'addHubSampleNotes',
   removeHubSampleNotes = 'removeHubSampleNotes',
   submitHubOAuthConsent = 'submitHubOAuthConsent',

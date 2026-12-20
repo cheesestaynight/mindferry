@@ -305,3 +305,53 @@ export function createHubDeleteNoteHandler(
     res.status(204).end();
   };
 }
+
+export const DAILY_NOTE_TEMPLATE = (date: string): string =>
+  `# ${date}\n\n## Focus\n- \n\n## Notes\n\n## Links\n- [[Map]]\n\n## Review\n- `;
+
+export interface CreateHubDailyNoteHandlerDeps {
+  methods: Pick<HubMethods, 'listHubNotes' | 'appendHubNote'>;
+}
+
+/** POST /api/hub/notes/daily {date} — idempotent daily note from template. */
+export function createHubDailyNoteHandler(deps: CreateHubDailyNoteHandlerDeps) {
+  return async (req: ServerRequest, res: Response): Promise<void> => {
+    const userId = requireHubUserId(req, res);
+    if (!userId) return;
+    const date = (req.body as { date?: unknown } | undefined)?.date;
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      res.status(400).json({ error: { message: 'A YYYY-MM-DD date is required', type: 'invalid_request_error', code: 'bad_date' } });
+      return;
+    }
+    const title = `Daily ${date}`;
+    const existing = (await deps.methods.listHubNotes(userId)).find((n) => n.title === title);
+    if (existing) { res.status(200).json({ note: existing, created: false }); return; }
+    const note = await deps.methods.appendHubNote(userId, {
+      title, text: DAILY_NOTE_TEMPLATE(date), source: 'daily', category: 'Daily',
+    });
+    res.status(201).json({ note, created: true });
+  };
+}
+
+export interface CreateHubUpdateNoteHandlerDeps {
+  methods: Pick<HubMethods, 'updateHubNote'>;
+}
+
+/** PATCH /api/hub/notes/:id {title?, text?} — edit own note. */
+export function createHubUpdateNoteHandler(deps: CreateHubUpdateNoteHandlerDeps) {
+  return async (req: ServerRequest & { params: { id?: string } }, res: Response): Promise<void> => {
+    const userId = requireHubUserId(req, res);
+    if (!userId) return;
+    const body = (req.body ?? {}) as { title?: unknown; text?: unknown };
+    const patch: { title?: string; text?: string } = {};
+    if (typeof body.title === 'string' && body.title.trim()) patch.title = body.title.trim().slice(0, 300);
+    if (typeof body.text === 'string') patch.text = body.text.slice(0, 100000);
+    if (!req.params.id || Object.keys(patch).length === 0) {
+      res.status(400).json({ error: { message: 'A note id and title or text are required', type: 'invalid_request_error', code: 'bad_patch' } });
+      return;
+    }
+    const note = await deps.methods.updateHubNote(userId, req.params.id, patch);
+    if (!note) { res.status(404).json({ error: { message: 'No note has that id', type: 'not_found', code: 'note_not_found' } }); return; }
+    res.status(200).json({ note });
+  };
+}

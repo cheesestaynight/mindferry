@@ -28,7 +28,8 @@ import {
   surfaceOf,
   taxonomyLabel,
 } from './surface';
-import { useListHubThreadsQuery, useListHubNotesQuery } from '~/data-provider';
+import { useListHubThreadsQuery, useListHubNotesQuery, useCreateHubDailyNoteMutation } from '~/data-provider';
+import HubGraph from './HubGraph';
 import HubThreadDetail from './HubThreadDetail';
 import HubNoteList from './HubNoteList';
 import { useLocalize } from '~/hooks';
@@ -113,7 +114,7 @@ function ThreadsSection({ query, threadsQuery, source, onSelect }: ThreadsSectio
 }
 
 /** Chats come first: they are what "Continue in chat" works from, and notes are long enough to bury them. */
-type ArchiveTab = 'chats' | 'notes';
+type ArchiveTab = 'chats' | 'notes' | 'graph';
 
 function matchesQuery(note: THubNote, query: string): boolean {
   const needle = query.trim().toLowerCase();
@@ -178,6 +179,9 @@ export default function HubArchiveBrowser({
     { keepPreviousData: true },
   );
   const notesQuery = useListHubNotesQuery();
+  const dailyMutation = useCreateHubDailyNoteMutation({
+    onSuccess: () => setTab('notes'),
+  });
 
   const allNotes = notesQuery.data?.notes ?? [];
   const sources = [
@@ -293,13 +297,16 @@ export default function HubArchiveBrowser({
       >
         <TabsList
           aria-label={localize('com_ui_context_hub_browse_tabs_label')}
-          className="bg-surface-secondary grid w-full grid-cols-2 p-1"
+          className="bg-surface-secondary grid w-full grid-cols-3 p-1"
         >
           <TabsTrigger value="chats" className="min-w-0">
             {localize('com_ui_context_hub_browse_tab_chats', { 0: threadCount })}
           </TabsTrigger>
           <TabsTrigger value="notes" className="min-w-0">
             {localize('com_ui_context_hub_browse_tab_notes', { 0: notes.length })}
+          </TabsTrigger>
+          <TabsTrigger value="graph" className="min-w-0">
+            {localize('com_ui_context_hub_browse_tab_graph')}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="chats" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
@@ -310,7 +317,16 @@ export default function HubArchiveBrowser({
             onSelect={setSelectedThreadId}
           />
         </TabsContent>
+        <TabsContent value="graph" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+          <HubGraph notes={allNotes} />
+        </TabsContent>
         <TabsContent value="notes" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+          <div className="mb-3 flex justify-end">
+            <Button variant="outline" size="sm" disabled={dailyMutation.isLoading}
+              onClick={() => dailyMutation.mutate({ date: new Date().toLocaleDateString('en-CA') })}>
+              {localize('com_ui_context_hub_daily_note')}
+            </Button>
+          </div>
           <HubNoteList
             notes={notes}
             query={query}

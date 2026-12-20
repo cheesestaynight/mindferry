@@ -701,6 +701,8 @@ export type THubContinueResponse = { conversationId: string; messageCount: numbe
 export type TListHubThreadsResponse = { threads: THubThreadSummary[] };
 export type TGetHubThreadResponse = { thread: THubThread };
 export type TListHubNotesResponse = { notes: THubNote[] };
+export type THubDailyNoteResponse = { note: THubNote; created: boolean };
+export type THubUpdateNoteResponse = { note: THubNote };
 
 /** Sample Library state from `GET /api/hub/notes/sample`. */
 export type THubSampleStatus = { sampleCount: number; ownNoteCount: number };
