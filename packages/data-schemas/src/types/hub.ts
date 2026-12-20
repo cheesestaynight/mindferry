@@ -94,6 +94,7 @@ export interface HubNoteInput {
   /** Free text distinguishing one session from another of the same surface,
    *  e.g. a Claude Code working directory or a scheduled task's name. */
   sessionTag?: string;
+  status?: 'proposed' | 'approved' | 'rejected';
 }
 
 export interface HubNoteRecord extends HubNoteInput {

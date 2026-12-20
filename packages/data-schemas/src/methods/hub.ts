@@ -38,7 +38,7 @@ export interface HubMethods {
   appendHubNote: (userId: string, note: HubNoteInput) => Promise<HubNoteRecord>;
   /** Deletes one of the user's own notes; `false` when the id is malformed or names no note of theirs. */
   deleteHubNote: (userId: string, id: string) => Promise<boolean>;
-  updateHubNote: (userId: string, id: string, patch: { title?: string; text?: string }) => Promise<HubNoteRecord | null>;
+  updateHubNote: (userId: string, id: string, patch: { title?: string; text?: string; status?: 'proposed'|'approved'|'rejected'; category?: string }) => Promise<HubNoteRecord | null>;
   /** Best text match first; same term semantics as `searchHubThreads`. */
   searchHubNotes: (userId: string, query: string, limit: number) => Promise<HubNoteRecord[]>;
   /** How many of the user's notes carry `source`, or all of them when it is omitted. */
@@ -145,6 +145,7 @@ function toNoteRecord(doc: IHubNote): HubNoteRecord {
     source: doc.source,
     category: doc.category,
     sessionTag: doc.sessionTag,
+    status: doc.status ?? 'approved',
     createdAt: doc.createdAt,
   };
 }
@@ -332,6 +333,7 @@ export function createHubMethods(mongoose: typeof import('mongoose')): HubMethod
         source: note.source,
         category: note.category,
         sessionTag: note.sessionTag,
+        status: note.status ?? 'approved',
       });
       return toNoteRecord(doc);
     } catch (error) {
@@ -357,7 +359,7 @@ export function createHubMethods(mongoose: typeof import('mongoose')): HubMethod
     }
   }
 
-  async function updateHubNote(userId: string, id: string, patch: { title?: string; text?: string }): Promise<HubNoteRecord | null> {
+  async function updateHubNote(userId: string, id: string, patch: { title?: string; text?: string; status?: 'proposed'|'approved'|'rejected'; category?: string }): Promise<HubNoteRecord | null> {
     if (!Types.ObjectId.isValid(id)) return null;
     const HubNote = mongoose.models.HubNote;
     const doc = await HubNote.findOneAndUpdate(

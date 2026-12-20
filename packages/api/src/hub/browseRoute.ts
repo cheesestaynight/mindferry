@@ -355,3 +355,45 @@ export function createHubUpdateNoteHandler(deps: CreateHubUpdateNoteHandlerDeps)
     res.status(200).json({ note });
   };
 }
+
+import { autoCategory, reviewTransition, syncBoard } from './secondBrain';
+
+/** POST /api/hub/notes/:id/review {decision: approve|reject} */
+export function createHubReviewNoteHandler(deps: { methods: Pick<HubMethods, 'getHubNote' | 'updateHubNote'> }) {
+  return async (req: ServerRequest & { params: { id?: string } }, res: Response): Promise<void> => {
+    const userId = requireHubUserId(req, res);
+    if (!userId) return;
+    const decision = (req.body as { decision?: unknown } | undefined)?.decision;
+    if (!req.params.id || (decision !== 'approve' && decision !== 'reject')) {
+      res.status(400).json({ error: { message: 'decision approve|reject required', type: 'invalid_request_error', code: 'bad_decision' } });
+      return;
+    }
+    const existing = await deps.methods.getHubNote(userId, req.params.id);
+    if (!existing) { res.status(404).json({ error: { message: 'No note has that id', type: 'not_found', code: 'note_not_found' } }); return; }
+    let status: 'approved' | 'rejected';
+    try { status = reviewTransition(existing.status, decision) as 'approved' | 'rejected'; }
+    catch { res.status(409).json({ error: { message: 'Note is not proposed', type: 'conflict', code: 'not_proposed' } }); return; }
+    const note = await deps.methods.updateHubNote(userId, req.params.id, {
+      status,
+      ...(status === 'approved' && !existing.category ? { category: autoCategory(existing.title, existing.text) } : {}),
+    });
+    res.status(200).json({ note });
+  };
+}
+
+/** GET /api/hub/sync-status — per-source counts, freshness, pending proposals. */
+export function createHubSyncStatusHandler(deps: { methods: Pick<HubMethods, 'listHubNotes' | 'listHubThreads'> }) {
+  return async (req: ServerRequest, res: Response): Promise<void> => {
+    const userId = requireHubUserId(req, res);
+    if (!userId) return;
+    const [notes, threads] = await Promise.all([
+      deps.methods.listHubNotes(userId, undefined, 1000),
+      deps.methods.listHubThreads(userId, 1000),
+    ]);
+    const by = new Map<string, { source: string; notes: number; threads: number; proposed: number; lastAt?: Date }>();
+    const row = (source: string) => by.get(source) ?? by.set(source, { source, notes: 0, threads: 0, proposed: 0 }).get(source)!;
+    for (const n of notes) { const r = row(n.source ?? 'unknown'); r.notes++; if (n.status === 'proposed') r.proposed++; if (!r.lastAt || n.createdAt > r.lastAt) r.lastAt = n.createdAt; }
+    for (const t of threads) { const r = row(t.source ?? t.provider); r.threads++; if (!r.lastAt || t.updatedAt > r.lastAt) r.lastAt = t.updatedAt; }
+    res.status(200).json({ sources: syncBoard([...by.values()], new Date()) });
+  };
+}

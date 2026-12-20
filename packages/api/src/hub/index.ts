@@ -31,3 +31,4 @@ export * from './oauth/tokenRoute';
 export * from './oauth/wellKnownRoute';
 export * from './oauth/rateLimits';
 export * from './links';
+export * from './secondBrain';

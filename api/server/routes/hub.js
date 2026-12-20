@@ -14,6 +14,8 @@ const {
   createHubDeleteNoteHandler,
   createHubDailyNoteHandler,
   createHubUpdateNoteHandler,
+  createHubReviewNoteHandler,
+  createHubSyncStatusHandler,
   createHubSampleStatusHandler,
   createHubAddSampleNotesHandler,
   createHubRemoveSampleNotesHandler,
@@ -226,6 +228,8 @@ router.delete(
   removeSampleNotesHandler,
 );
 router.post('/notes/daily', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubDailyNoteHandler({ methods: db }));
+router.post('/notes/:id/review', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubReviewNoteHandler({ methods: db }));
+router.get('/sync-status', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubSyncStatusHandler({ methods: db }));
 router.patch('/notes/:id', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubUpdateNoteHandler({ methods: db }));
 router.delete(
   '/notes/:id',

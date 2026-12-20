@@ -39,6 +39,8 @@ export interface HubMcpServerOptions {
   readOnly?: boolean;
   /** When false, `append_note` is not registered. */
   allowNotes?: boolean;
+  /** When true, append_note lands in the human review queue as proposed. */
+  proposeNotes?: boolean;
   /** When false, `archive_thread` is not registered — a client can still read
    *  and write notes, but cannot add a full conversation to the archive. */
   allowArchive?: boolean;
@@ -114,6 +116,7 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
     snippetLength = CONTEXT_HUB_DEFAULT_SNIPPET_LENGTH,
     readOnly = false,
     allowNotes: allowNotesOption = true,
+    proposeNotes = false,
     allowArchive: allowArchiveOption = true,
     maxArchiveBytes = CONTEXT_HUB_DEFAULT_MAX_ARCHIVE_BYTES,
     openInChat,
@@ -354,7 +357,7 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
         },
       },
       async ({ title, text, threadId, surface, sessionTag }) => {
-        const note = await store.appendNote({ title, text, threadId, surface, sessionTag });
+        const note = await store.appendNote({ title, text, threadId, surface, sessionTag, ...(proposeNotes ? { status: 'proposed' as const } : {}) });
         return asText(`Saved note ${note.id}.`);
       },
     );
