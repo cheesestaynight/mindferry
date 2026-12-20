@@ -344,6 +344,7 @@ export const libraryHighlight = (id: string) =>
 
 export const hubNotes = () => `${BASE_URL}/api/hub/notes`;
 
+export const hubDailyNote = () => `${BASE_URL}/api/hub/notes/daily`;
 export const hubSampleNotes = () => `${BASE_URL}/api/hub/notes/sample`;
 
 export const hubNote = (id: string) => `${BASE_URL}/api/hub/notes/${encodeURIComponent(id)}`;

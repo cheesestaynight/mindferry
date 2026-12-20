@@ -4193,5 +4193,11 @@
   "com_ui_skyloom_disconnect_failed": "Could not disconnect Skyloom.",
   "com_ui_skyloom_connect_failed": "Could not connect Skyloom. Check the server URL and password.",
   "com_ui_skyloom_status_failed": "Could not load the Skyloom status. Enter the server URL and password below to reconnect.",
-  "com_ui_skyloom_auth_failed": "Your Skyloom credentials stopped working — the password or username changed. Reconnect Skyloom to resume syncing."
+  "com_ui_skyloom_auth_failed": "Your Skyloom credentials stopped working — the password or username changed. Reconnect Skyloom to resume syncing.",
+  "com_ui_context_hub_browse_tab_graph": "Graph",
+  "com_ui_context_hub_daily_note": "Today's note",
+  "com_ui_context_hub_note_edit": "Edit note",
+  "com_ui_context_hub_graph_empty": "No notes to graph yet.",
+  "com_ui_context_hub_graph_label": "Note link graph",
+  "com_ui_context_hub_graph_hint": "{{0}} notes, {{1}} links. Click a note to focus its neighbours."
 }

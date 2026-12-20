@@ -9,7 +9,7 @@ import {
   useToastContext,
 } from '@librechat/client';
 import type { THubNote, THubContinueRequest } from 'librechat-data-provider';
-import { useContinueHubNoteMutation } from '~/data-provider';
+import { useContinueHubNoteMutation, useUpdateHubNoteMutation } from '~/data-provider';
 import DeleteNoteButton from './DeleteNoteButton';
 import { NotificationSeverity } from '~/common';
 import { SURFACE_LABEL_KEYS, taxonomyLabel } from './surface';
@@ -32,6 +32,9 @@ function NoteRow({ note, continueTarget, onContinued, onOpenThread }: NoteRowPro
   const localize = useLocalize();
   const { showToast } = useToastContext();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(note.text);
+  const updateMutation = useUpdateHubNoteMutation({ onSuccess: () => setEditing(false) });
   const titleId = useId();
   const detailsId = useId();
   const continueMutation = useContinueHubNoteMutation({
@@ -115,9 +118,29 @@ function NoteRow({ note, continueTarget, onContinued, onOpenThread }: NoteRowPro
                 {localize('com_ui_context_hub_browse_note_open_thread')}
               </Button>
             )}
+            <Button variant="ghost" size="sm" onClick={() => { setDraft(note.text); setEditing(!editing); }}>
+              {localize('com_ui_context_hub_note_edit')}
+            </Button>
             <DeleteNoteButton note={note} />
           </div>
-          <p className="text-text-primary text-sm break-words whitespace-pre-wrap">{note.text}</p>
+          {editing ? (
+            <div className="space-y-2">
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={10}
+                aria-label={localize('com_ui_context_hub_note_edit')}
+                className="border-border-light bg-surface-primary text-text-primary w-full rounded-lg border p-2 text-sm" />
+              <div className="flex gap-2">
+                <Button size="sm" disabled={updateMutation.isLoading}
+                  onClick={() => updateMutation.mutate({ id: note.id, text: draft })}>
+                  {localize('com_ui_save')}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+                  {localize('com_ui_cancel')}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-text-primary text-sm break-words whitespace-pre-wrap">{note.text}</p>
+          )}
           {note.links != null &&
             (note.links.outgoing.length > 0 ||
               note.links.backlinks.length > 0 ||

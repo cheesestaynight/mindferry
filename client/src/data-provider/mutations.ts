@@ -1759,6 +1759,34 @@ export const useDeleteHubNoteMutation = (
   );
 };
 
+/** Creates today's daily note from the template (idempotent), then refreshes note lists. */
+export const useCreateHubDailyNoteMutation = (
+  options?: t.MutationOptions<t.THubDailyNoteResponse, { date: string }>,
+): UseMutationResult<t.THubDailyNoteResponse, unknown, { date: string }, unknown> => {
+  const queryClient = useQueryClient();
+  return useMutation([MutationKeys.createHubDailyNote], ({ date }: { date: string }) => dataService.createHubDailyNote(date), {
+    ...options,
+    onSuccess: (data, variables, context) => {
+      queryClient.invalidateQueries([QueryKeys.hubNotes]);
+      options?.onSuccess?.(data, variables, context);
+    },
+  });
+};
+
+/** Edits one archive note's title/text, then refreshes note lists (links re-derive server-side). */
+export const useUpdateHubNoteMutation = (
+  options?: t.MutationOptions<t.THubUpdateNoteResponse, { id: string; title?: string; text?: string }>,
+): UseMutationResult<t.THubUpdateNoteResponse, unknown, { id: string; title?: string; text?: string }, unknown> => {
+  const queryClient = useQueryClient();
+  return useMutation([MutationKeys.updateHubNote], ({ id, ...patch }: { id: string; title?: string; text?: string }) => dataService.updateHubNote(id, patch), {
+    ...options,
+    onSuccess: (data, variables, context) => {
+      queryClient.invalidateQueries([QueryKeys.hubNotes]);
+      options?.onSuccess?.(data, variables, context);
+    },
+  });
+};
+
 /** Adds the sample Library to the caller's own notes, then refreshes note lists and sample status. */
 export const useAddHubSampleNotesMutation = (
   options?: t.MutationOptions<t.THubSampleSeedResponse, void>,

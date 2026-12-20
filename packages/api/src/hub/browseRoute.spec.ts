@@ -392,3 +392,41 @@ describe('createHubDeleteNoteHandler', () => {
     expect(deleteHubNote).not.toHaveBeenCalled();
   });
 });
+
+describe('daily note and note editing', () => {
+  it('creates a templated daily note once, then returns the existing one', async () => {
+    const { createHubDailyNoteHandler } = await import('./browseRoute');
+    const notes: Array<{ id: string; title: string; text: string }> = [];
+    const handler = createHubDailyNoteHandler({
+      methods: {
+        listHubNotes: jest.fn(async () => notes),
+        appendHubNote: jest.fn(async (_u: string, n: { title: string; text: string }) => {
+          const note = { id: 'n1', ...n };
+          notes.push(note);
+          return note;
+        }),
+      } as never,
+    });
+    const res1 = fakeRes();
+    await handler(fakeReq({ body: { date: '2026-12-20' } }), res1 as never);
+    expect(res1.status).toHaveBeenCalledWith(201);
+    expect(notes[0].title).toBe('Daily 2026-12-20');
+    expect(notes[0].text).toContain('## Focus');
+    const res2 = fakeRes();
+    await handler(fakeReq({ body: { date: '2026-12-20' } }), res2 as never);
+    expect(res2.status).toHaveBeenCalledWith(200);
+    expect(notes).toHaveLength(1);
+  });
+
+  it('rejects a bad daily date and empty edit patch', async () => {
+    const { createHubDailyNoteHandler, createHubUpdateNoteHandler } = await import('./browseRoute');
+    const daily = createHubDailyNoteHandler({ methods: { listHubNotes: jest.fn(), appendHubNote: jest.fn() } as never });
+    const res = fakeRes();
+    await daily(fakeReq({ body: { date: 'today' } }), res as never);
+    expect(res.status).toHaveBeenCalledWith(400);
+    const update = createHubUpdateNoteHandler({ methods: { updateHubNote: jest.fn() } as never });
+    const res2 = fakeRes();
+    await update(fakeReq({ params: { id: 'x' }, body: {} }), res2 as never);
+    expect(res2.status).toHaveBeenCalledWith(400);
+  });
+});
