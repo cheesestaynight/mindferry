@@ -59,7 +59,8 @@ const cite = (r: { note: NotebookNote; sentence: string }): Citation =>
   ({ noteId: r.note.id, title: r.note.title, excerpt: r.sentence.slice(0, 280) });
 
 /** Extractive auto summary: top sentences, each carrying its citation. */
-export function notebookSummary(notes: NotebookNote[], max = 6) {
+export interface NotebookSummary { summary: string; keyPoints: Array<{ text: string; citation: number; source: Citation }>; citations: Citation[] }
+export function notebookSummary(notes: NotebookNote[], max = 6): NotebookSummary {
   const points = rankedSentences(notes).slice(0, max)
     .map((r, i) => ({ text: r.sentence, citation: i + 1, source: cite(r) }));
   return {
@@ -69,7 +70,7 @@ export function notebookSummary(notes: NotebookNote[], max = 6) {
 }
 /** Scoped Q&A: answers only from this notebook's notes, with citations.
  *  No match returns an honest empty answer instead of inventing. */
-export function notebookAsk(notes: NotebookNote[], question: string) {
+export function notebookAsk(notes: NotebookNote[], question: string): { answer: string; citations: Citation[]; grounded: boolean } {
   const rows = rankedSentences(notes, question).slice(0, 5);
   if (!rows.length) return { answer: '', citations: [] as Citation[], grounded: false };
   return {
@@ -92,7 +93,7 @@ export function notebookMindMap(topic: string, notes: NotebookNote[]): MindMapNo
   };
 }
 /** Two-host audio overview script; client plays it with built-in TTS ($0). */
-export function audioOverviewScript(topic: string, notes: NotebookNote[]) {
+export function audioOverviewScript(topic: string, notes: NotebookNote[]): { lines: Array<{ speaker: string; text: string }>; estimatedSeconds: number } {
   const { keyPoints } = notebookSummary(notes, 5);
   const lines = [
     { speaker: 'Host A', text: `Welcome to your ${topic} notebook, built from ${notes.length} sources in MindFerry.` },
@@ -104,7 +105,8 @@ export function audioOverviewScript(topic: string, notes: NotebookNote[]) {
   ];
   return { lines, estimatedSeconds: Math.round(lines.reduce((a, l) => a + l.text.split(/\s+/).length, 0) / 2.5) };
 }
-export function notebookDetail(topic: string, notes: NotebookNote[]) {
+export interface NotebookDetail extends NotebookSummary { topic: string; noteCount: number; sources: Array<{ id: string; title: string; source: string; createdAt: Date | string }>; mindMap: MindMapNode; audio: { lines: Array<{ speaker: string; text: string }>; estimatedSeconds: number } }
+export function notebookDetail(topic: string, notes: NotebookNote[]): NotebookDetail {
   const rows = notesInNotebook(notes, topic);
   return {
     topic, noteCount: rows.length,
