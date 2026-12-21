@@ -29,7 +29,10 @@ export interface NoteLinks {
   unresolved: string[];
 }
 
-const WIKILINK = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g;
+// Hub titles start with a bracketed category, e.g. `[[[Boetha] title]]`, so a
+// single `]` inside the target (not followed by another `]`) is part of the
+// title, not the closing delimiter.
+const WIKILINK = /\[\[((?:[^\]|#]|\](?!\]))+)(?:#[^\]|]*)?(?:\|(?:[^\]]|\](?!\]))*)?\]\]/g;
 
 /** Extract wikilink targets from markdown, ignoring fenced code blocks. */
 export function extractWikilinks(markdown: string | undefined): string[] {

@@ -9,6 +9,14 @@ describe('extractWikilinks', () => {
     ).toEqual(['MindFerry', 'Skyloom']);
   });
 
+  it('extracts bracketed-category titles like [Boetha] ...', () => {
+    expect(
+      extractWikilinks(
+        'See [[[Boetha] 2026-11-20: Ranking round 2 done]] and [[[PetVee] Map|pet map]] and [[Plain]].',
+      ),
+    ).toEqual(['[Boetha] 2026-11-20: Ranking round 2 done', '[PetVee] Map', 'Plain']);
+  });
+
   it('ignores links inside fenced code blocks', () => {
     expect(extractWikilinks('```\n[[NotALink]]\n```\n[[Real]]')).toEqual(['Real']);
   });
