@@ -2927,3 +2927,85 @@ html[data-input-modality='keyboard']
     background-color: var(--library-purple);
   }
 }
+
+/* Notebooks three-pane design: clean rounded panes, soft pastel topic
+   tints, pill ask bar. Original styling in a NotebookLM-like language;
+   colors are translucent tints over semantic surfaces so light/dark work. */
+.mf-nb-pane {
+  border-radius: 24px;
+  border: 1px solid rgb(127 127 160 / 0.16);
+  background: linear-gradient(180deg, rgb(127 127 200 / 0.05), rgb(127 127 200 / 0.015));
+  box-shadow: 0 10px 30px -22px rgb(40 40 90 / 0.45);
+}
+.mf-nb-book {
+  --mf-tint: 99 102 241;
+  border-radius: 18px;
+  padding: 12px 14px;
+  background: rgb(var(--mf-tint) / 0.09);
+  box-shadow: inset 0 0 0 1px rgb(var(--mf-tint) / 0.14);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, box-shadow 240ms ease;
+}
+.mf-nb-book:hover { transform: translateY(-1px); background: rgb(var(--mf-tint) / 0.15); }
+.mf-nb-book:active { transform: scale(0.985); }
+.mf-nb-book-active {
+  background: rgb(var(--mf-tint) / 0.2);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--mf-tint) / 0.55), 0 8px 20px -14px rgb(var(--mf-tint) / 0.8);
+}
+.mf-nb-tint-0 { --mf-tint: 99 102 241; }
+.mf-nb-tint-1 { --mf-tint: 13 148 136; }
+.mf-nb-tint-2 { --mf-tint: 217 119 6; }
+.mf-nb-tint-3 { --mf-tint: 219 39 119; }
+.mf-nb-tint-4 { --mf-tint: 37 99 235; }
+.mf-nb-tint-5 { --mf-tint: 124 58 237; }
+.mf-nb-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: rgb(99 102 241 / 0.16);
+  color: rgb(79 70 229);
+  font-size: 10px;
+  font-weight: 600;
+}
+.mf-nb-sources li { transition: background-color 180ms ease; }
+.mf-nb-sources li:hover { background: rgb(127 127 200 / 0.09); }
+.mf-nb-cite { background: rgb(99 102 241 / 0.1); box-shadow: inset 0 0 0 1px rgb(99 102 241 / 0.16); }
+.mf-nb-answer { background: rgb(99 102 241 / 0.07); box-shadow: inset 0 0 0 1px rgb(99 102 241 / 0.14); }
+.mf-nb-ask {
+  background: rgb(127 127 200 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(127 127 160 / 0.22), 0 8px 24px -18px rgb(40 40 90 / 0.5);
+  transition: box-shadow 220ms ease;
+}
+.mf-nb-ask:focus-within { box-shadow: inset 0 0 0 1.5px rgb(99 102 241 / 0.55), 0 10px 26px -16px rgb(79 70 229 / 0.55); }
+.mf-nb-ask-input { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.mf-nb-card {
+  background: rgb(127 127 200 / 0.055);
+  box-shadow: inset 0 0 0 1px rgb(127 127 160 / 0.14);
+}
+.mf-nb-mm-root { background: rgb(124 58 237 / 0.16); box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.3); }
+.mf-nb-host-a { background: rgb(37 99 235 / 0.1); }
+.mf-nb-host-b { background: rgb(219 39 119 / 0.09); }
+.mf-nb-orb {
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 32% 30%, rgb(165 180 252 / 0.95), transparent 55%),
+    radial-gradient(circle at 72% 78%, rgb(240 171 252 / 0.8), transparent 55%),
+    linear-gradient(135deg, rgb(99 102 241 / 0.75), rgb(13 148 136 / 0.65));
+  box-shadow: 0 14px 30px -14px rgb(99 102 241 / 0.8);
+  animation: mf-nb-float 4.5s ease-in-out infinite;
+}
+@keyframes mf-nb-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-nb-book, .mf-nb-ask { transition: none !important; }
+  .mf-nb-book:hover { transform: none !important; }
+  .mf-nb-orb { animation: none !important; }
+}
