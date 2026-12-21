@@ -28,6 +28,7 @@ import { QueuedTurnPortalProvider } from './Steering/QueuedTurnPortal';
 import ApprovalProvider from './Messages/Content/ApprovalContext';
 import ConversationStarters from './Input/ConversationStarters';
 import GuidedEmptyState from '~/components/MindFerry/GuidedEmptyState';
+import TodayNoteCard from '~/components/MindFerry/TodayNoteCard';
 import { pendingApprovalActionFamily } from './approval/state';
 import ProjectBadge from '~/components/Projects/ProjectBadge';
 import { composerLiftFamily } from './Input/Composer/state';
@@ -249,6 +250,7 @@ function ChatView({
                               isLandingPage && 'max-w-3xl transition-all duration-200 xl:max-w-4xl',
                             )}
                           >
+                            {isLandingPage && <TodayNoteCard />}
                             {isLandingPage && <GuidedEmptyState />}
                             {isLandingPage && <ConversationStarters />}
                             {isSubagentThreadReadOnly ? (

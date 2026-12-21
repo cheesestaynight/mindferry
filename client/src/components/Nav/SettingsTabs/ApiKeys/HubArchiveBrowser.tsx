@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useRecoilValue } from 'recoil';
 import { useNavigate } from 'react-router-dom';
@@ -32,6 +32,7 @@ import { useListHubThreadsQuery, useListHubNotesQuery, useCreateHubDailyNoteMuta
 import HubGraph from './HubGraph';
 import HubThreadDetail from './HubThreadDetail';
 import HubNoteList from './HubNoteList';
+import HubNoteTable from './HubNoteTable';
 import { useLocalize } from '~/hooks';
 import store from '~/store';
 
@@ -173,6 +174,18 @@ export default function HubArchiveBrowser({
   const [source, setSource] = useState<string | undefined>(undefined);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [tab, setTab] = useState<ArchiveTab>('chats');
+  const [noteView, setNoteView] = useState<'list' | 'table'>('list');
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const clipperHref = `javascript:(()=>{const k=localStorage.getItem('mindferryClipKey')||prompt('MindFerry clip key');if(!k)return;localStorage.setItem('mindferryClipKey',k);const h=document.documentElement.outerHTML.slice(0,500000);fetch('${typeof window !== 'undefined' ? window.location.origin : ''}/api/library/clip',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify({url:location.href,html:h})}).then(r=>alert(r.ok?'Clipped to MindFerry':'Clip failed: '+r.status)).catch(e=>alert('Clip failed'))})()`;
 
   const threadsQuery = useListHubThreadsQuery(
     { q: query || undefined, limit: 50, surface, excludeLive: excludeLive || undefined },
@@ -222,7 +235,18 @@ export default function HubArchiveBrowser({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 px-1 py-1">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-text-primary font-serif text-xl font-semibold">{localize('com_ui_context_hub_second_brain_title')}</h2>
+          <p className="text-text-secondary text-xs">{localize('com_ui_context_hub_second_brain_hint')}</p>
+        </div>
+        <a href={clipperHref} draggable onClick={(e) => e.preventDefault()}
+          className="border-border-light bg-surface-secondary text-text-primary hover:bg-surface-hover rounded-full border px-3 py-1.5 text-xs font-medium"
+          title={localize('com_ui_context_hub_clipper_hint')}>
+          {localize('com_ui_context_hub_clipper_install')}
+        </a>
+      </div>
       {hostQuery === undefined && (
         <div className="relative">
           <Search
@@ -230,12 +254,14 @@ export default function HubArchiveBrowser({
             aria-hidden="true"
           />
           <Input
+            ref={searchRef}
             value={query}
             onChange={(event) => setOwnQuery(event.target.value)}
             placeholder={localize('com_ui_context_hub_browse_search_placeholder')}
-            className="pl-9"
+            className="pr-16 pl-9"
             aria-label={localize('com_ui_search')}
           />
+          <kbd className="border-border-light text-text-tertiary pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
         </div>
       )}
       <div
@@ -372,12 +398,17 @@ export default function HubArchiveBrowser({
           )}
         </TabsContent>
         <TabsContent value="notes" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
-          <div className="mb-3 flex justify-end">
+          <div className="mb-3 flex flex-wrap justify-between gap-2">
+            <div className="flex gap-1" role="group" aria-label={localize('com_ui_context_hub_note_view')}>
+              <Button variant={noteView === 'list' ? 'default' : 'outline'} size="sm" onClick={() => setNoteView('list')}>{localize('com_ui_context_hub_note_view_list')}</Button>
+              <Button variant={noteView === 'table' ? 'default' : 'outline'} size="sm" onClick={() => setNoteView('table')}>{localize('com_ui_context_hub_note_view_table')}</Button>
+            </div>
             <Button variant="outline" size="sm" disabled={dailyMutation.isLoading}
               onClick={() => dailyMutation.mutate({ date: new Date().toLocaleDateString('en-CA') })}>
               {localize('com_ui_context_hub_daily_note')}
             </Button>
           </div>
+          {noteView === 'table' ? <HubNoteTable notes={notes} /> : (
           <HubNoteList
             notes={notes}
             query={query}
@@ -387,6 +418,7 @@ export default function HubArchiveBrowser({
             onContinued={openChat}
             onOpenThread={setSelectedThreadId}
           />
+          )}
         </TabsContent>
       </Tabs>
     </div>
