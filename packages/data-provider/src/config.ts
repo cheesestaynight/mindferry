@@ -663,6 +663,10 @@ export const contextHubSchema = z
           .default(CONTEXT_HUB_DEFAULT_SNIPPET_LENGTH),
         /** Lets a client write notes back into the hub, not only read from it. */
         allowNotes: z.boolean().default(true),
+        /** When true, `append_note` lands in the human review queue as
+         *  `proposed` instead of `approved`; proposed/rejected notes stay
+         *  out of the L3 context API until a human approves them. */
+        proposeNotes: z.boolean().default(false),
         /** Lets a connected client archive a full conversation via `archive_thread`,
          *  not only a short note — the live-connector counterpart of "Save to
          *  MindFerry" and the file importer, neither of which it can reach. */

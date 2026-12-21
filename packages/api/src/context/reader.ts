@@ -35,9 +35,17 @@ function threadBody(thread: any): string {
   return typeof thread?.searchText === 'string' ? thread.searchText : '';
 }
 
+/** Proposed/rejected hub notes are awaiting (or failed) human review and
+ *  must never reach an L3 token holder. Unset status is a legacy note from
+ *  before the review queue and counts as approved. */
+function isApprovedNote(note: any): boolean {
+  return note?.status == null || note.status === 'approved';
+}
+
 function noteToRaw(note: any): RawItem {
   return {
     id: String(note.id),
+    reviewStatus: typeof note.status === 'string' ? note.status : undefined,
     kind: 'note',
     title: typeof note.title === 'string' ? note.title : '',
     body: typeof note.text === 'string' ? note.text : '',
@@ -173,7 +181,9 @@ export function createHubNoteReader(methods: HubMethodsSubset): NoteReader {
       ]);
       const out: RawItem[] = [];
       for (const n of notes as any[]) {
-        out.push(noteToRaw(n));
+        if (isApprovedNote(n)) {
+          out.push(noteToRaw(n));
+        }
       }
       for (const t of threads as any[]) {
         const raw = threadToRaw(t);
@@ -189,7 +199,9 @@ export function createHubNoteReader(methods: HubMethodsSubset): NoteReader {
     async get(ownerId, id) {
       const note = await methods.getHubNote(ownerId, id);
       if (note) {
-        return noteToRaw(note);
+        // Unapproved: indistinguishable from missing, and do not fall
+        // through to thread/library lookups for the same id.
+        return isApprovedNote(note) ? noteToRaw(note) : null;
       }
       const thread = await methods.getHubThread(ownerId, id);
       if (thread) {
@@ -210,7 +222,9 @@ export function createHubNoteReader(methods: HubMethodsSubset): NoteReader {
     // standalone notes are never counted or scanned.
     const notes = await methods.listHubNotes(ownerId, undefined, 5000);
     for (const n of notes) {
-      out.push(noteToRaw(n));
+      if (isApprovedNote(n)) {
+        out.push(noteToRaw(n));
+      }
     }
       out.push(...(await libraryListAll(methods, ownerId)));
       return out;

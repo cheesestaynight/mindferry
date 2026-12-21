@@ -688,6 +688,7 @@ export type THubNote = {
   source?: string;
   category?: string;
   sessionTag?: string;
+  status?: 'proposed' | 'approved' | 'rejected';
   createdAt: string;
   links?: THubNoteLinks;
 };
@@ -701,6 +702,9 @@ export type THubContinueResponse = { conversationId: string; messageCount: numbe
 export type TListHubThreadsResponse = { threads: THubThreadSummary[] };
 export type TGetHubThreadResponse = { thread: THubThread };
 export type TListHubNotesResponse = { notes: THubNote[] };
+export type THubReviewDecision = 'approve' | 'reject';
+export type THubSyncSource = { source: string; notes: number; threads: number; proposed: number; lastAt?: string; staleDays: number | null; health: string };
+export type THubSyncStatusResponse = { sources: THubSyncSource[] };
 export type THubDailyNoteResponse = { note: THubNote; created: boolean };
 export type THubUpdateNoteResponse = { note: THubNote };
 

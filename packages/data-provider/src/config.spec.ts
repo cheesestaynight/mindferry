@@ -2547,6 +2547,14 @@ describe('contextHubSemanticSearchSchema', () => {
     expect(result?.mcp.semanticSearch).toBeUndefined();
   });
 
+  it('proposeNotes defaults off and parses when set on contextHub.mcp', () => {
+    expect(contextHubSchema.parse({ enabled: true, mcp: { enabled: true } })?.mcp.proposeNotes).toBe(false);
+    expect(
+      contextHubSchema.parse({ enabled: true, mcp: { enabled: true, proposeNotes: true } })?.mcp
+        .proposeNotes,
+    ).toBe(true);
+  });
+
   it('is reachable through contextHubSchema at contextHub.mcp.semanticSearch', () => {
     const result = contextHubSchema.parse({
       enabled: true,

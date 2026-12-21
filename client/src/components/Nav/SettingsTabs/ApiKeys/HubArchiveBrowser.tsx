@@ -28,7 +28,7 @@ import {
   surfaceOf,
   taxonomyLabel,
 } from './surface';
-import { useListHubThreadsQuery, useListHubNotesQuery, useCreateHubDailyNoteMutation } from '~/data-provider';
+import { useListHubThreadsQuery, useListHubNotesQuery, useCreateHubDailyNoteMutation, useHubSyncStatusQuery, useReviewHubNoteMutation } from '~/data-provider';
 import HubGraph from './HubGraph';
 import HubThreadDetail from './HubThreadDetail';
 import HubNoteList from './HubNoteList';
@@ -114,7 +114,7 @@ function ThreadsSection({ query, threadsQuery, source, onSelect }: ThreadsSectio
 }
 
 /** Chats come first: they are what "Continue in chat" works from, and notes are long enough to bury them. */
-type ArchiveTab = 'chats' | 'notes' | 'graph';
+type ArchiveTab = 'chats' | 'notes' | 'graph' | 'review' | 'sync';
 
 function matchesQuery(note: THubNote, query: string): boolean {
   const needle = query.trim().toLowerCase();
@@ -179,6 +179,8 @@ export default function HubArchiveBrowser({
     { keepPreviousData: true },
   );
   const notesQuery = useListHubNotesQuery();
+  const syncQuery = useHubSyncStatusQuery();
+  const reviewMutation = useReviewHubNoteMutation();
   const dailyMutation = useCreateHubDailyNoteMutation({
     onSuccess: () => setTab('notes'),
   });
@@ -192,6 +194,7 @@ export default function HubArchiveBrowser({
     ),
   ].sort();
   const notes = allNotes
+    .filter((note) => (note.status ?? 'approved') === 'approved')
     .filter(
       (note) =>
         matchesQuery(note, query) &&
@@ -201,6 +204,7 @@ export default function HubArchiveBrowser({
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
   const threadCount = threadsQuery.data?.threads.length ?? 0;
+  const proposed = allNotes.filter((note) => note.status === 'proposed');
   const openChat = (conversationId: string) => {
     onContinued?.();
     navigate(`/c/${conversationId}`);
@@ -297,7 +301,7 @@ export default function HubArchiveBrowser({
       >
         <TabsList
           aria-label={localize('com_ui_context_hub_browse_tabs_label')}
-          className="bg-surface-secondary grid w-full grid-cols-3 p-1"
+          className="bg-surface-secondary grid w-full grid-cols-5 p-1"
         >
           <TabsTrigger value="chats" className="min-w-0">
             {localize('com_ui_context_hub_browse_tab_chats', { 0: threadCount })}
@@ -307,6 +311,12 @@ export default function HubArchiveBrowser({
           </TabsTrigger>
           <TabsTrigger value="graph" className="min-w-0">
             {localize('com_ui_context_hub_browse_tab_graph')}
+          </TabsTrigger>
+          <TabsTrigger value="review" className="min-w-0">
+            {localize('com_ui_context_hub_browse_tab_review', { 0: proposed.length })}
+          </TabsTrigger>
+          <TabsTrigger value="sync" className="min-w-0">
+            {localize('com_ui_context_hub_browse_tab_sync')}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="chats" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
@@ -318,7 +328,48 @@ export default function HubArchiveBrowser({
           />
         </TabsContent>
         <TabsContent value="graph" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
-          <HubGraph notes={allNotes} />
+          <HubGraph notes={allNotes.filter((note) => (note.status ?? 'approved') === 'approved')} />
+        </TabsContent>
+        <TabsContent value="review" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+          {proposed.length === 0 ? (
+            <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_review_empty')}</p>
+          ) : (
+            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-xl border">
+              {proposed.map((note) => (
+                <li key={note.id} className="flex flex-col gap-2 px-4 py-3">
+                  <span className="text-text-primary text-sm font-medium">{note.title}</span>
+                  <span className="text-text-secondary line-clamp-3 text-xs">{note.text}</span>
+                  <span className="flex gap-2">
+                    <Button size="sm" disabled={reviewMutation.isLoading} onClick={() => reviewMutation.mutate({ id: note.id, decision: 'approve' })}>
+                      {localize('com_ui_context_hub_review_approve')}
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={reviewMutation.isLoading} onClick={() => reviewMutation.mutate({ id: note.id, decision: 'reject' })}>
+                      {localize('com_ui_context_hub_review_reject')}
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+        <TabsContent value="sync" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+          {syncQuery.isLoading ? (
+            <div className="flex items-center justify-center py-10"><Spinner className="text-text-secondary h-6 w-6" /></div>
+          ) : syncQuery.isError ? (
+            <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_browse_load_error')}</p>
+          ) : (
+            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-xl border">
+              {(syncQuery.data?.sources ?? []).map((row) => (
+                <li key={row.source} className="flex flex-col gap-0.5 px-4 py-3">
+                  <span className="text-text-primary text-sm font-medium">{sourceLabel(row.source)} · {row.health}</span>
+                  <span className="text-text-secondary text-xs">
+                    {localize('com_ui_context_hub_sync_row', { 0: row.notes, 1: row.threads, 2: row.proposed })}
+                    {row.lastAt ? ` · ${new Date(row.lastAt).toLocaleString()}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </TabsContent>
         <TabsContent value="notes" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <div className="mb-3 flex justify-end">
