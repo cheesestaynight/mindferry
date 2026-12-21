@@ -62,9 +62,16 @@ export interface ContextTokenRecord {
   lastUsedAt: Date | null;
 }
 
+/** Human review state of a hub note. Only `approved` (or unset, for notes
+ *  written before the review queue existed) may reach an L3 token holder;
+ *  `proposed`/`rejected` notes are filtered out in the reader and again in
+ *  the service. */
+export type NoteReviewStatus = 'proposed' | 'approved' | 'rejected';
+
 export interface RawItem {
   id: string;
   kind: ContextKind;
+  reviewStatus?: NoteReviewStatus;
   title: string;
   body: string;
   source: string;

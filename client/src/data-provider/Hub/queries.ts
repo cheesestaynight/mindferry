@@ -78,3 +78,19 @@ export const useListHubNotesQuery = (
     },
   );
 };
+
+/** Per-source sync freshness board (notes, threads, pending proposals, last activity). */
+export const useHubSyncStatusQuery = (
+  config?: UseQueryOptions<t.THubSyncStatusResponse>,
+): QueryObserverResult<t.THubSyncStatusResponse> => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<t.THubSyncStatusResponse>(
+    [QueryKeys.hubSyncStatus],
+    () => dataService.getHubSyncStatus(),
+    {
+      refetchOnWindowFocus: false,
+      ...config,
+      enabled: (config?.enabled ?? true) === true && queriesEnabled,
+    },
+  );
+};

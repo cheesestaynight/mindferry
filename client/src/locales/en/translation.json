@@ -4199,5 +4199,11 @@
   "com_ui_context_hub_note_edit": "Edit note",
   "com_ui_context_hub_graph_empty": "No notes to graph yet.",
   "com_ui_context_hub_graph_label": "Note link graph",
-  "com_ui_context_hub_graph_hint": "{{0}} notes, {{1}} links. Click a note to focus its neighbours."
+  "com_ui_context_hub_graph_hint": "{{0}} notes, {{1}} links. Click a note to focus its neighbours.",
+  "com_ui_context_hub_browse_tab_review": "Review ({{0}})",
+  "com_ui_context_hub_browse_tab_sync": "Sync",
+  "com_ui_context_hub_review_empty": "No agent notes waiting for review.",
+  "com_ui_context_hub_review_approve": "Approve",
+  "com_ui_context_hub_review_reject": "Reject",
+  "com_ui_context_hub_sync_row": "{{0}} notes, {{1}} chats, {{2}} waiting for review"
 }

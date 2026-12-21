@@ -156,6 +156,13 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
     );
   }
 
+  /** Defense in depth behind the reader's own filter: a proposed/rejected
+   *  note must not surface via search, get, counts, backlinks or link
+   *  resolution, whichever reader supplied it. */
+  function isVisible(raw: RawItem): boolean {
+    return raw.reviewStatus == null || raw.reviewStatus === 'approved';
+  }
+
   function enrich(
     raw: RawItem,
     titleToId: Map<string, string>,
@@ -191,6 +198,9 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
     const all = await reader.listAll(ownerId);
     const map = new Map<string, string>();
     for (const item of all) {
+      if (!isVisible(item)) {
+        continue;
+      }
       const key = normalizeTitle(item.title);
       if (key && !map.has(key)) {
         map.set(key, item.id);
@@ -205,8 +215,10 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
 
   async function status(token: ContextTokenRecord) {
     const all = await reader.listAll(token.ownerId);
-    const scoped = all.filter((r) =>
-      inScope({ project: classifyProject(r), trust: classifyTrust(r), kind: r.kind }, token),
+    const scoped = all.filter(
+      (r) =>
+        isVisible(r) &&
+        inScope({ project: classifyProject(r), trust: classifyTrust(r), kind: r.kind }, token),
     );
     const byProject: Record<string, { notes: number; threads: number; documents: number; highlights: number }> = {};
     const sources = new Map<string, string>();
@@ -254,8 +266,10 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
 
   async function projects(token: ContextTokenRecord) {
     const all = await reader.listAll(token.ownerId);
-    const scoped = all.filter((r) =>
-      inScope({ project: classifyProject(r), trust: classifyTrust(r), kind: r.kind }, token),
+    const scoped = all.filter(
+      (r) =>
+        isVisible(r) &&
+        inScope({ project: classifyProject(r), trust: classifyTrust(r), kind: r.kind }, token),
     );
     const byProject = new Map<string, { notes: number; threads: number; documents: number; highlights: number; moc_id: string | null }>();
     for (const r of scoped) {
@@ -328,6 +342,9 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
     const found = await reader.search(token.ownerId, q, 200);
     const map = await titleMap(token.ownerId);
     const filtered = found.filter((r) => {
+      if (!isVisible(r)) {
+        return false;
+      }
       const project = classifyProject(r);
       const trust = classifyTrust(r);
       if (!inScope({ project, trust, kind: r.kind }, token)) {
@@ -371,7 +388,7 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
 
   async function getItem(token: ContextTokenRecord, id: string) {
     const raw = await reader.get(token.ownerId, id);
-    if (!raw) {
+    if (!raw || !isVisible(raw)) {
       throw new ContextError(404, 'not_found', 'not_found');
     }
     const project = classifyProject(raw);
@@ -390,7 +407,7 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
 
   async function backlinks(token: ContextTokenRecord, id: string) {
     const target = await reader.get(token.ownerId, id);
-    if (!target) {
+    if (!target || !isVisible(target)) {
       throw new ContextError(404, 'not_found', 'not_found');
     }
     const targetProject = classifyProject(target);
@@ -406,6 +423,9 @@ export function createContextService(deps: ContextServiceDeps): ContextService {
     const wanted = new Set([normalizeTitle(target.title), normalizeTitle(displayTitle(target.title))]);
     const map = await titleMap(token.ownerId);
     const linked = notes.filter((r) => {
+      if (!isVisible(r)) {
+        return false;
+      }
       if (!inScope({ project: classifyProject(r), trust: classifyTrust(r), kind: r.kind }, token)) {
         return false;
       }

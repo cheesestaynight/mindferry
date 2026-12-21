@@ -626,6 +626,17 @@ actions:
 #     - 'host.docker.internal:8080'
 #     - '127.0.0.1:8080'
 
+# MindFerry context hub: cross-provider conversation archive served back over MCP.
+# Everything is off by default; see docs/mindferry.md for the full block.
+# contextHub:
+#   enabled: true
+#   mcp:
+#     enabled: true
+#     allowNotes: true        # let a connected client write notes back, not only read
+#     proposeNotes: false     # true: append_note lands in the human review queue as
+#                             # "proposed" (hidden from the L3 context API until approved)
+#     readOnly: false         # true: no write tool is registered at all
+
 # Deployment-owned MCP App sandbox settings. These cannot be overridden by role, group, or user
 # configuration. Set url to a dedicated origin routed to /api/mcp/sandbox. Defaults are shown.
 # mcpAppSandbox:

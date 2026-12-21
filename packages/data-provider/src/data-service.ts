@@ -1581,6 +1581,12 @@ export function updateHubNote(id: string, patch: { title?: string; text?: string
   return request.patch(endpoints.hubNote(id), patch);
 }
 
+export function reviewHubNote(id: string, decision: t.THubReviewDecision): Promise<{ note: t.THubNote }> {
+  return request.post(endpoints.hubNoteReview(id), { decision });
+}
+export function getHubSyncStatus(): Promise<t.THubSyncStatusResponse> {
+  return request.get(endpoints.hubSyncStatus());
+}
 export function listHubNotes(threadId?: string): Promise<t.TListHubNotesResponse> {
   const suffix = threadId ? `?threadId=${encodeURIComponent(threadId)}` : '';
   return request.get(`${endpoints.hubNotes()}${suffix}`);

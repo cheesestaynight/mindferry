@@ -1787,6 +1787,24 @@ export const useUpdateHubNoteMutation = (
   });
 };
 
+export const useReviewHubNoteMutation = (
+  options?: t.MutationOptions<{ note: t.THubNote }, { id: string; decision: t.THubReviewDecision }>,
+): UseMutationResult<{ note: t.THubNote }, unknown, { id: string; decision: t.THubReviewDecision }, unknown> => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    [MutationKeys.reviewHubNote],
+    ({ id, decision }: { id: string; decision: t.THubReviewDecision }) => dataService.reviewHubNote(id, decision),
+    {
+      ...options,
+      onSuccess: (data, variables, context) => {
+        queryClient.invalidateQueries([QueryKeys.hubNotes]);
+        queryClient.invalidateQueries([QueryKeys.hubSyncStatus]);
+        options?.onSuccess?.(data, variables, context);
+      },
+    },
+  );
+};
+
 /** Adds the sample Library to the caller's own notes, then refreshes note lists and sample status. */
 export const useAddHubSampleNotesMutation = (
   options?: t.MutationOptions<t.THubSampleSeedResponse, void>,

@@ -176,6 +176,7 @@ export function createContextHubMcpHandler(
           searchLimit: mcpConfig?.searchLimit,
           snippetLength: mcpConfig?.snippetLength,
           allowNotes: mcpConfig?.allowNotes,
+          proposeNotes: mcpConfig?.proposeNotes,
           allowArchive: mcpConfig?.allowArchive,
           maxArchiveBytes: mcpConfig?.maxArchiveBytes,
           openInChat,

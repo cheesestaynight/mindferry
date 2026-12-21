@@ -559,3 +559,60 @@ describe('L3 v1.1 HubNoteReader library mapping', () => {
     expect(await reader.listAll('user-ceo')).toEqual([]);
   });
 });
+
+describe('L3 review-queue visibility (proposed/rejected hub notes)', () => {
+  const reviewItems: RawItem[] = [
+    { ...item('n-approved', 'note', '[sbuddy] 2026-11-20: Approved Note', 'reviewqueue approved [[Proposed Secret]]', 'chat', '2026-11-20T10:00:00.000Z', '2026-11-20T10:00:00.000Z'), reviewStatus: 'approved' },
+    { ...item('n-proposed', 'note', '[sbuddy] 2026-11-20: Proposed Secret', 'reviewqueue proposed [[Approved Note]]', 'chat', '2026-11-20T11:00:00.000Z', '2026-11-20T11:00:00.000Z'), reviewStatus: 'proposed' },
+    { ...item('n-rejected', 'note', '[sbuddy] 2026-11-20: Rejected Secret', 'reviewqueue rejected [[Approved Note]]', 'chat', '2026-11-20T12:00:00.000Z', '2026-11-20T12:00:00.000Z'), reviewStatus: 'rejected' },
+  ];
+
+  test('service: proposed/rejected never leak via search, get, counts, backlinks or link resolution', async () => {
+    const svc = makeService(new FakeReader({ [CEO]: reviewItems }));
+    const search = await call(svc, 'GET', '/v1/search', { q: 'reviewqueue' }, ceoToken);
+    expect(search.status).toBe(200);
+    expect(bodyOf(search).data.results.map((r: any) => r.id)).toEqual(['n-approved']);
+    expect(JSON.stringify(bodyOf(search))).not.toContain('reviewqueue proposed');
+    expect(bodyOf(search).data.results[0].links_out).toEqual([
+      { text: 'Proposed Secret', target_id: null, resolved: false },
+    ]);
+    for (const id of ['n-proposed', 'n-rejected']) {
+      expect((await call(svc, 'GET', `/v1/items/${id}`, {}, ceoToken)).status).toBe(404);
+      expect((await call(svc, 'GET', `/v1/items/${id}/backlinks`, {}, ceoToken)).status).toBe(404);
+    }
+    const backlinks = await call(svc, 'GET', '/v1/items/n-approved/backlinks', {}, ceoToken);
+    expect(bodyOf(backlinks).data.results).toEqual([]);
+    const status = await call(svc, 'GET', '/v1/status', {}, ceoToken);
+    expect(bodyOf(status).data.notes).toBe(1);
+    const projects = await call(svc, 'GET', '/v1/projects', {}, ceoToken);
+    expect(bodyOf(projects).data).toEqual([
+      { project: 'sbuddy', notes: 1, threads: 0, documents: 0, highlights: 0, moc_id: null },
+    ]);
+    // kind outside token scope -> 403, like project/trust.
+    const kindScope = await call(svc, 'GET', '/v1/search', { q: 'reviewqueue', kind: 'document' }, ceoToken);
+    expect(kindScope.status).toBe(403);
+    expect(bodyOf(kindScope).error.code).toBe('forbidden_scope');
+  });
+
+  test('reader: hub search/get/listAll drop proposed/rejected, keep approved and legacy unset', async () => {
+    const notes = [
+      { id: 'a', title: 'Approved', text: 'reviewqueue a', surface: 'chat', status: 'approved', createdAt: new Date() },
+      { id: 'p', title: 'Proposed', text: 'reviewqueue p', surface: 'chat', status: 'proposed', createdAt: new Date() },
+      { id: 'r', title: 'Rejected', text: 'reviewqueue r', surface: 'chat', status: 'rejected', createdAt: new Date() },
+      { id: 'l', title: 'Legacy', text: 'reviewqueue l', surface: 'chat', createdAt: new Date() },
+    ];
+    const hubReader = createHubNoteReader({
+      getHubNote: async (_userId: string, id: string) => notes.find((n) => n.id === id) ?? null,
+      getHubThread: async () => null,
+      listHubThreads: async () => [],
+      listHubNotes: async () => notes,
+      searchHubNotes: async () => notes,
+      searchHubThreads: async () => [],
+    } as never);
+    expect((await hubReader.search(CEO, 'reviewqueue', 10)).map((r) => r.id)).toEqual(['a', 'l']);
+    expect((await hubReader.listAll(CEO)).map((r) => r.id)).toEqual(['a', 'l']);
+    expect(await hubReader.get(CEO, 'p')).toBeNull();
+    expect(await hubReader.get(CEO, 'r')).toBeNull();
+    expect((await hubReader.get(CEO, 'a'))?.reviewStatus).toBe('approved');
+  });
+});
