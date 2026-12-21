@@ -44,17 +44,17 @@ export default function HubNoteTable({ notes }: { notes: THubNote[] }) {
         </select>
         <span className="text-text-tertiary text-xs">{rows.length}</span>
       </div>
-      <div className="border-border-light overflow-x-auto rounded-xl border">
+      <div className="mf-panel border-border-light overflow-x-auto rounded-2xl border shadow-sm">
         <table className="w-full min-w-[560px] text-sm">
-          <thead className="bg-surface-secondary text-text-secondary text-xs">
+          <thead className="bg-surface-secondary text-text-secondary text-[11px] tracking-wide uppercase">
             <tr>{head('title', localize('com_ui_context_hub_table_title'))}{head('project', localize('com_ui_context_hub_graph_project'))}
               <th className="px-3 py-2 text-left font-medium">{localize('com_ui_context_hub_table_source')}</th>
               {head('links', localize('com_ui_context_hub_table_links'))}{head('createdAt', localize('com_ui_context_hub_table_created'))}</tr>
           </thead>
           <tbody className="divide-border-light divide-y">
             {rows.map((n) => (
-              <tr key={n.id} className="hover:bg-surface-secondary">
-                <td className="text-text-primary max-w-[240px] truncate px-3 py-2 font-medium" title={n.title}>{n.title}</td>
+              <tr key={n.id} className="mf-row hover:bg-surface-secondary">
+                <td className="text-text-primary max-w-[240px] truncate px-3 py-2.5 font-medium" title={n.title}>{n.title}</td>
                 <td className="text-text-secondary px-3 py-2">{projectOf(n)}</td>
                 <td className="text-text-secondary px-3 py-2">{n.source ?? ''}</td>
                 <td className="text-text-secondary px-3 py-2">{linkCount(n)}</td>

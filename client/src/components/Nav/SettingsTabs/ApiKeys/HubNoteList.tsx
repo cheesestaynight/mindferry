@@ -59,7 +59,7 @@ function NoteRow({ note, continueTarget, onContinued, onOpenThread }: NoteRowPro
         <CollapsibleTrigger
           aria-labelledby={titleId}
           aria-describedby={detailsId}
-          className="hover:bg-surface-secondary flex w-full items-start gap-2 px-4 py-3 text-left"
+          className="mf-row hover:bg-surface-secondary flex w-full items-start gap-2 px-4 py-3 text-left"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span id={titleId} className="text-text-primary text-sm font-medium">

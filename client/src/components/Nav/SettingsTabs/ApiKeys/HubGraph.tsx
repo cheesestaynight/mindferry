@@ -59,18 +59,20 @@ export default function HubGraph({ notes }: { notes: THubNote[] }) {
       {nodes.length === 0 ? (
         <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_graph_empty')}</p>
       ) : (
-        <svg ref={svgRef} viewBox="0 0 600 420" className="border-border-light bg-surface-secondary/40 w-full touch-none rounded-2xl border" role="img" aria-label={localize('com_ui_context_hub_graph_label')}
+        <svg ref={svgRef} viewBox="0 0 600 420" className="mf-panel border-border-light bg-surface-secondary/40 w-full touch-none rounded-3xl border shadow-sm" role="img" aria-label={localize('com_ui_context_hub_graph_label')}
           onPointerMove={(e) => { if (!drag.current) return; const p = toSvg(e); setMoved((m) => ({ ...m, [drag.current!.id]: { x: Math.max(12, Math.min(588, p.x - drag.current!.dx)), y: Math.max(12, Math.min(408, p.y - drag.current!.dy)) } })); }}
           onPointerUp={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; }}>
           {edges.map((e, i) => { const a = pos.get(e.from)!; const b = pos.get(e.to)!; const dim = focus != null && !(neighbours.has(e.from) && neighbours.has(e.to));
-            return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" className="text-text-tertiary" strokeOpacity={dim ? 0.08 : 0.45} />; })}
+            const lit = focus != null && neighbours.has(e.from) && neighbours.has(e.to);
+            return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" className={`mf-edge ${lit ? 'text-accent-primary' : 'text-text-tertiary'}`} strokeWidth={lit ? 1.8 : 1} strokeOpacity={dim ? 0.07 : lit ? 0.85 : 0.4} />; })}
           {nodes.map(({ note, x, y }) => (
-            <g key={note.id} className="cursor-grab active:cursor-grabbing"
+            <g key={note.id} className="mf-node cursor-grab active:cursor-grabbing"
               onPointerDown={(e) => { const p = toSvg(e); drag.current = { id: note.id, dx: p.x - x, dy: p.y - y }; (e.target as Element).setPointerCapture?.(e.pointerId); }}
               onClick={() => setFocus(focus === note.id ? null : note.id)}>
-              <circle cx={x} cy={y} r={focus === note.id ? 9 : 6} className="fill-current text-text-primary" opacity={focus && !neighbours.has(note.id) ? 0.25 : 1} />
+              {focus === note.id && <circle cx={x} cy={y} r={16} className="fill-current text-accent-primary" opacity={0.16} />}
+              <circle cx={x} cy={y} r={focus === note.id ? 9 : 6} className={`fill-current ${focus === note.id || (focus != null && neighbours.has(note.id)) ? 'text-accent-primary' : 'text-text-primary'}`} opacity={focus && !neighbours.has(note.id) ? 0.22 : 1} />
               <title>{note.title}</title>
-              {(focus === note.id || nodes.length <= 24) && <text x={x + 9} y={y + 3} fontSize="10" className="fill-current text-text-secondary">{note.title.length > 28 ? `${note.title.slice(0, 28)}…` : note.title}</text>}
+              {(focus === note.id || (focus != null && neighbours.has(note.id)) || (focus == null && nodes.length <= 14)) && <text x={x + 9} y={y + 3} fontSize="10" className="fill-current text-text-secondary">{note.title.length > 28 ? `${note.title.slice(0, 28)}…` : note.title}</text>}
             </g>
           ))}
         </svg>
