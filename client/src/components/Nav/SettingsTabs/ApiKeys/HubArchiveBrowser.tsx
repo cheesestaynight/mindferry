@@ -33,6 +33,7 @@ import HubGraph from './HubGraph';
 import HubThreadDetail from './HubThreadDetail';
 import HubNoteList from './HubNoteList';
 import HubNoteTable from './HubNoteTable';
+import HubNotebooks from './HubNotebooks';
 import { useLocalize } from '~/hooks';
 import store from '~/store';
 
@@ -115,7 +116,7 @@ function ThreadsSection({ query, threadsQuery, source, onSelect }: ThreadsSectio
 }
 
 /** Chats come first: they are what "Continue in chat" works from, and notes are long enough to bury them. */
-type ArchiveTab = 'chats' | 'notes' | 'graph' | 'review' | 'sync';
+type ArchiveTab = 'chats' | 'notes' | 'notebooks' | 'graph' | 'review' | 'sync';
 
 function matchesQuery(note: THubNote, query: string): boolean {
   const needle = query.trim().toLowerCase();
@@ -327,13 +328,16 @@ export default function HubArchiveBrowser({
       >
         <TabsList
           aria-label={localize('com_ui_context_hub_browse_tabs_label')}
-          className="bg-surface-secondary grid w-full grid-cols-5 rounded-2xl p-1"
+          className="bg-surface-secondary grid w-full grid-cols-6 rounded-2xl p-1"
         >
           <TabsTrigger value="chats" className="mf-tab mf-tab-chats min-w-0">
             {localize('com_ui_context_hub_browse_tab_chats', { 0: threadCount })}
           </TabsTrigger>
           <TabsTrigger value="notes" className="mf-tab mf-tab-notes min-w-0">
             {localize('com_ui_context_hub_browse_tab_notes', { 0: notes.length })}
+          </TabsTrigger>
+          <TabsTrigger value="notebooks" className="mf-tab mf-tab-notebooks min-w-0">
+            {localize('com_ui_context_hub_browse_tab_notebooks')}
           </TabsTrigger>
           <TabsTrigger value="graph" className="mf-tab mf-tab-graph min-w-0">
             {localize('com_ui_context_hub_browse_tab_graph')}
@@ -352,6 +356,9 @@ export default function HubArchiveBrowser({
             source={source}
             onSelect={setSelectedThreadId}
           />
+        </TabsContent>
+        <TabsContent value="notebooks" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+          <HubNotebooks />
         </TabsContent>
         <TabsContent value="graph" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <HubGraph notes={allNotes.filter((note) => (note.status ?? 'approved') === 'approved')} />

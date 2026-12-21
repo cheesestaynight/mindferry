@@ -136,6 +136,7 @@ html {
   --mf-c-graph: 124 58 180;
   --mf-c-review: 180 110 20;
   --mf-c-sync: 190 60 90;
+  --mf-c-notebooks: 190 90 40;
 }
 .mf-display {
   font-family: 'Fraunces', Georgia, serif;
@@ -181,6 +182,7 @@ html {
 .mf-tab-graph { --mf-c: var(--mf-c-graph); }
 .mf-tab-review { --mf-c: var(--mf-c-review); }
 .mf-tab-sync { --mf-c: var(--mf-c-sync); }
+.mf-tab-notebooks { --mf-c: var(--mf-c-notebooks); }
 .mf-chip { transition: transform 200ms cubic-bezier(0.22,1,0.36,1), background-color 200ms ease, box-shadow 200ms ease; }
 .mf-chip:hover { transform: translateY(-1px); }
 .mf-chip:active, .mf-tab:active { transform: translateY(0) scale(0.98); }

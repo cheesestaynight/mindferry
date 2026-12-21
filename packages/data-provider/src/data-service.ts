@@ -1587,6 +1587,15 @@ export function reviewHubNote(id: string, decision: t.THubReviewDecision): Promi
 export function getHubSyncStatus(): Promise<t.THubSyncStatusResponse> {
   return request.get(endpoints.hubSyncStatus());
 }
+export function listHubNotebooks(): Promise<{ notebooks: t.THubNotebook[] }> {
+  return request.get(endpoints.hubNotebooks());
+}
+export function getHubNotebook(topic: string): Promise<{ notebook: t.THubNotebookDetail }> {
+  return request.get(endpoints.hubNotebook(topic));
+}
+export function askHubNotebook(topic: string, question: string): Promise<t.THubNotebookAskResponse> {
+  return request.post(endpoints.hubNotebookAsk(topic), { question });
+}
 export function listHubNotes(threadId?: string): Promise<t.TListHubNotesResponse> {
   const suffix = threadId ? `?threadId=${encodeURIComponent(threadId)}` : '';
   return request.get(`${endpoints.hubNotes()}${suffix}`);
