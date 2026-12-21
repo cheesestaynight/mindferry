@@ -350,6 +350,9 @@ export const hubSampleNotes = () => `${BASE_URL}/api/hub/notes/sample`;
 export const hubNote = (id: string) => `${BASE_URL}/api/hub/notes/${encodeURIComponent(id)}`;
 export const hubNoteReview = (id: string) => `${BASE_URL}/api/hub/notes/${encodeURIComponent(id)}/review`;
 export const hubSyncStatus = () => `${BASE_URL}/api/hub/sync-status`;
+export const hubNotebooks = () => `${BASE_URL}/api/hub/notebooks`;
+export const hubNotebook = (topic: string) => `${BASE_URL}/api/hub/notebooks/${encodeURIComponent(topic)}`;
+export const hubNotebookAsk = (topic: string) => `${BASE_URL}/api/hub/notebooks/${encodeURIComponent(topic)}/ask`;
 
 export const continueHubThread = (id: string) =>
   `${BASE_URL}/api/hub/threads/${encodeURIComponent(id)}/continue`;

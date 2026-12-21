@@ -94,3 +94,16 @@ export const useHubSyncStatusQuery = (
     },
   );
 };
+
+export const useHubNotebooksQuery = () => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery([QueryKeys.hubNotebooks], () => dataService.listHubNotebooks(), {
+    refetchOnWindowFocus: false, enabled: queriesEnabled,
+  });
+};
+export const useHubNotebookQuery = (topic: string | undefined) => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery([QueryKeys.hubNotebook, topic ?? ''], () => dataService.getHubNotebook(topic as string), {
+    refetchOnWindowFocus: false, enabled: queriesEnabled && topic != null,
+  });
+};

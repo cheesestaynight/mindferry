@@ -1805,6 +1805,11 @@ export const useReviewHubNoteMutation = (
   );
 };
 
+export const useAskHubNotebookMutation = (
+  options?: t.MutationOptions<t.THubNotebookAskResponse, { topic: string; question: string }>,
+): UseMutationResult<t.THubNotebookAskResponse, unknown, { topic: string; question: string }, unknown> =>
+  useMutation([MutationKeys.askHubNotebook], ({ topic, question }: { topic: string; question: string }) => dataService.askHubNotebook(topic, question), { ...options });
+
 /** Adds the sample Library to the caller's own notes, then refreshes note lists and sample status. */
 export const useAddHubSampleNotesMutation = (
   options?: t.MutationOptions<t.THubSampleSeedResponse, void>,

@@ -16,6 +16,7 @@ export * from './continueRoute';
 export * from './sync';
 export * from './combinedImport';
 export * from './browseRoute';
+export * from './notebooks';
 export * from './sampleRoute';
 export * from './oauth/code';
 export * from './oauth/pkce';

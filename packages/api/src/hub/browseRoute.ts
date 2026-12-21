@@ -397,3 +397,35 @@ export function createHubSyncStatusHandler(deps: { methods: Pick<HubMethods, 'li
     res.status(200).json({ sources: syncBoard([...by.values()], new Date()) });
   };
 }
+
+import { groupNotebooks, notebookAsk, notebookDetail, notesInNotebook } from './notebooks';
+type NotebookDeps = { methods: Pick<HubMethods, 'listHubNotes'> };
+/** GET /api/hub/notebooks — topic notebooks over approved notes. */
+export function createHubListNotebooksHandler(deps: NotebookDeps) {
+  return async (req: ServerRequest, res: Response): Promise<void> => {
+    const userId = requireHubUserId(req, res); if (!userId) return;
+    const notes = await deps.methods.listHubNotes(userId, undefined, 1000);
+    res.status(200).json({ notebooks: groupNotebooks(notes) });
+  };
+}
+/** GET /api/hub/notebooks/:topic — summary, sources, mind map, audio script. */
+export function createHubGetNotebookHandler(deps: NotebookDeps) {
+  return async (req: ServerRequest & { params: { topic?: string } }, res: Response): Promise<void> => {
+    const userId = requireHubUserId(req, res); if (!userId) return;
+    const topic = decodeURIComponent(req.params.topic ?? '');
+    const notes = await deps.methods.listHubNotes(userId, undefined, 1000);
+    if (!notesInNotebook(notes, topic).length) { res.status(404).json({ error: { message: 'No notebook has that topic', type: 'not_found', code: 'notebook_not_found' } }); return; }
+    res.status(200).json({ notebook: notebookDetail(topic, notes) });
+  };
+}
+/** POST /api/hub/notebooks/:topic/ask {question} — scoped Q&A with citations. */
+export function createHubAskNotebookHandler(deps: NotebookDeps) {
+  return async (req: ServerRequest & { params: { topic?: string } }, res: Response): Promise<void> => {
+    const userId = requireHubUserId(req, res); if (!userId) return;
+    const question = (req.body as { question?: unknown } | undefined)?.question;
+    if (typeof question !== 'string' || !question.trim()) { res.status(400).json({ error: { message: 'A question is required', type: 'invalid_request_error', code: 'bad_question' } }); return; }
+    const topic = decodeURIComponent(req.params.topic ?? '');
+    const notes = await deps.methods.listHubNotes(userId, undefined, 1000);
+    res.status(200).json(notebookAsk(notesInNotebook(notes, topic), question.trim().slice(0, 500)));
+  };
+}

@@ -705,6 +705,11 @@ export type TListHubNotesResponse = { notes: THubNote[] };
 export type THubReviewDecision = 'approve' | 'reject';
 export type THubSyncSource = { source: string; notes: number; threads: number; proposed: number; lastAt?: string; staleDays: number | null; health: string };
 export type THubSyncStatusResponse = { sources: THubSyncSource[] };
+export type THubNotebook = { topic: string; noteCount: number; sources: string[]; updatedAt?: string; noteIds: string[] };
+export type THubCitation = { noteId: string; title: string; excerpt: string };
+export type THubMindMapNode = { label: string; children?: THubMindMapNode[] };
+export type THubNotebookDetail = { topic: string; noteCount: number; sources: Array<{ id: string; title: string; source: string; createdAt: string }>; summary: string; keyPoints: Array<{ text: string; citation: number; source: THubCitation }>; citations: THubCitation[]; mindMap: THubMindMapNode; audio: { lines: Array<{ speaker: string; text: string }>; estimatedSeconds: number } };
+export type THubNotebookAskResponse = { answer: string; citations: THubCitation[]; grounded: boolean };
 export type THubDailyNoteResponse = { note: THubNote; created: boolean };
 export type THubUpdateNoteResponse = { note: THubNote };
 
