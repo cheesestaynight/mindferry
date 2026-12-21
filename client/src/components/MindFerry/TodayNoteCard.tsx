@@ -13,10 +13,10 @@ export default function TodayNoteCard() {
   const preview = note?.text.replace(/^#.*$/m, '').replace(/## (Focus|Notes|Links|Review)/g, '').replace(/-\s*\[\[Map\]\]/g, '').trim();
   return (
     <section aria-label={localize('com_ui_context_hub_daily_note')}
-      className="border-border-light bg-surface-secondary/60 mx-auto mb-4 w-full max-w-2xl rounded-2xl border px-6 py-4">
+      className="mf-rise mf-lift mf-accent-edge border-border-light bg-surface-secondary/60 mx-auto mb-4 w-full max-w-2xl rounded-3xl border px-7 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-text-primary font-serif text-base font-semibold">{localize('com_ui_context_hub_daily_note')} · {date}</h2>
+          <h2 className="text-text-primary font-serif text-lg font-semibold tracking-tight">{localize('com_ui_context_hub_daily_note')} · {date}</h2>
           <p className="text-text-secondary mt-1 line-clamp-2 text-sm">
             {note ? (preview || localize('com_ui_mindferry_today_empty')) : localize('com_ui_mindferry_today_hint')}
           </p>

@@ -43,7 +43,7 @@ function ThreadRow({ thread, onSelect }: { thread: THubThreadSummary; onSelect: 
       <button
         type="button"
         onClick={onSelect}
-        className="hover:bg-surface-secondary flex w-full flex-col gap-0.5 px-4 py-3 text-left"
+        className="mf-row hover:bg-surface-secondary flex w-full flex-col gap-0.5 px-4 py-3 text-left"
       >
         <span className="text-text-primary text-sm font-medium">{thread.title}</span>
         <span className="text-text-secondary text-xs">
@@ -106,7 +106,7 @@ function ThreadsSection({ query, threadsQuery, source, onSelect }: ThreadsSectio
   }
 
   return (
-    <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-xl border">
+    <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
       {threads.map((thread) => (
         <ThreadRow key={thread.id} thread={thread} onSelect={() => onSelect(thread.id)} />
       ))}
@@ -235,14 +235,14 @@ export default function HubArchiveBrowser({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 px-1 py-1">
+    <div className="mf-rise flex min-h-0 flex-1 flex-col gap-4 px-1 py-1">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-text-primary font-serif text-xl font-semibold">{localize('com_ui_context_hub_second_brain_title')}</h2>
+          <h2 className="text-text-primary font-serif text-2xl font-semibold tracking-tight">{localize('com_ui_context_hub_second_brain_title')}</h2>
           <p className="text-text-secondary text-xs">{localize('com_ui_context_hub_second_brain_hint')}</p>
         </div>
         <a href={clipperHref} draggable onClick={(e) => e.preventDefault()}
-          className="border-border-light bg-surface-secondary text-text-primary hover:bg-surface-hover rounded-full border px-3 py-1.5 text-xs font-medium"
+          className="mf-lift border-border-light bg-surface-secondary text-text-primary hover:bg-surface-hover rounded-full border px-3.5 py-1.5 text-xs font-medium"
           title={localize('com_ui_context_hub_clipper_hint')}>
           {localize('com_ui_context_hub_clipper_install')}
         </a>
@@ -327,7 +327,7 @@ export default function HubArchiveBrowser({
       >
         <TabsList
           aria-label={localize('com_ui_context_hub_browse_tabs_label')}
-          className="bg-surface-secondary grid w-full grid-cols-5 p-1"
+          className="bg-surface-secondary grid w-full grid-cols-5 rounded-2xl p-1"
         >
           <TabsTrigger value="chats" className="min-w-0">
             {localize('com_ui_context_hub_browse_tab_chats', { 0: threadCount })}
@@ -345,7 +345,7 @@ export default function HubArchiveBrowser({
             {localize('com_ui_context_hub_browse_tab_sync')}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="chats" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+        <TabsContent value="chats" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <ThreadsSection
             query={query}
             threadsQuery={threadsQuery}
@@ -353,14 +353,14 @@ export default function HubArchiveBrowser({
             onSelect={setSelectedThreadId}
           />
         </TabsContent>
-        <TabsContent value="graph" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+        <TabsContent value="graph" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <HubGraph notes={allNotes.filter((note) => (note.status ?? 'approved') === 'approved')} />
         </TabsContent>
-        <TabsContent value="review" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+        <TabsContent value="review" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           {proposed.length === 0 ? (
             <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_review_empty')}</p>
           ) : (
-            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-xl border">
+            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
               {proposed.map((note) => (
                 <li key={note.id} className="flex flex-col gap-2 px-4 py-3">
                   <span className="text-text-primary text-sm font-medium">{note.title}</span>
@@ -378,13 +378,13 @@ export default function HubArchiveBrowser({
             </ul>
           )}
         </TabsContent>
-        <TabsContent value="sync" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+        <TabsContent value="sync" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           {syncQuery.isLoading ? (
             <div className="flex items-center justify-center py-10"><Spinner className="text-text-secondary h-6 w-6" /></div>
           ) : syncQuery.isError ? (
             <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_browse_load_error')}</p>
           ) : (
-            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-xl border">
+            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
               {(syncQuery.data?.sources ?? []).map((row) => (
                 <li key={row.source} className="flex flex-col gap-0.5 px-4 py-3">
                   <span className="text-text-primary text-sm font-medium">{sourceLabel(row.source)} · {row.health}</span>
@@ -397,7 +397,7 @@ export default function HubArchiveBrowser({
             </ul>
           )}
         </TabsContent>
-        <TabsContent value="notes" className="mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+        <TabsContent value="notes" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <div className="mb-3 flex flex-wrap justify-between gap-2">
             <div className="flex gap-1" role="group" aria-label={localize('com_ui_context_hub_note_view')}>
               <Button variant={noteView === 'list' ? 'default' : 'outline'} size="sm" onClick={() => setNoteView('list')}>{localize('com_ui_context_hub_note_view_list')}</Button>
