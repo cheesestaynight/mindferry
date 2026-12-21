@@ -4233,5 +4233,9 @@
   "com_ui_context_hub_notebook_sources": "Sources",
   "com_ui_mindferry_today_hint": "Start today with a daily note: focus, notes, links, review.",
   "com_ui_mindferry_today_empty": "Daily note is ready. Add your focus for today.",
-  "com_ui_mindferry_today_create": "Create today's note"
+  "com_ui_mindferry_today_create": "Create today's note",
+  "com_ui_context_hub_notebook_chat": "Chat",
+  "com_ui_context_hub_notebook_studio": "Studio",
+  "com_ui_context_hub_notebook_pick": "Pick a notebook on the left. Its summary appears here, and answers cite only its sources.",
+  "com_ui_context_hub_notebook_studio_hint": "Mind map and audio overview for the selected notebook appear here."
 }
