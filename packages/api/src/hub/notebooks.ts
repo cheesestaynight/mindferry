@@ -12,7 +12,7 @@ export interface Notebook {
   topic: string; noteCount: number; sources: string[]; updatedAt?: string;
   noteIds: string[];
 }
-export const topicOf = (n: NotebookNote): string =>
+export const topicOf: (n: NotebookNote) => string = (n) =>
   n.category?.trim() || autoCategory(n.title, n.text) || 'Uncategorized';
 
 export function groupNotebooks(notes: NotebookNote[]): Notebook[] {
@@ -27,7 +27,7 @@ export function groupNotebooks(notes: NotebookNote[]): Notebook[] {
     noteIds: rows.map((r) => r.id),
   })).sort((a, b) => b.noteCount - a.noteCount || a.topic.localeCompare(b.topic));
 }
-export const notesInNotebook = (notes: NotebookNote[], topic: string): NotebookNote[] =>
+export const notesInNotebook: (notes: NotebookNote[], topic: string) => NotebookNote[] = (notes, topic) =>
   notes.filter((n) => isVisibleNote(n) && topicOf(n) === topic);
 
 const STOP = new Set('the and for with that this from are was were has have had not but you your our their its into about over under than then them they will would can could should khi cho cua trong mot cac nay voi nhu duoc khong tren duoi sau truoc'.split(' '));
