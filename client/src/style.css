@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 /* Semantic colors live in the component library, in CSS, so one file feeds this app, the published
  * package and @shadcn/lint's token checking. Imported from source rather than from the built
@@ -122,6 +123,79 @@ html {
     transition: none !important;
     transform: none !important;
   }
+}
+
+
+/* MindFerry design round: Fraunces display + Be Vietnam Pro UI (both carry
+   Vietnamese diacritics), per-section accent colors on an indigo base. */
+:root {
+  --theme-font-family: 'Be Vietnam Pro', Inter, system-ui, sans-serif;
+  --theme-display-font-family: 'Fraunces', Georgia, serif;
+  --mf-c-chats: 51 65 140;
+  --mf-c-notes: 13 122 110;
+  --mf-c-graph: 124 58 180;
+  --mf-c-review: 180 110 20;
+  --mf-c-sync: 190 60 90;
+}
+.mf-display {
+  font-family: 'Fraunces', Georgia, serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+.mf-tab {
+  --mf-c: var(--mf-c-chats);
+  position: relative;
+  transition:
+    background-color 240ms ease,
+    color 240ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease;
+}
+.mf-tab::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 999px;
+  background: rgb(var(--mf-c));
+  opacity: 0.45;
+  transition:
+    opacity 240ms ease,
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  vertical-align: 1px;
+}
+.mf-tab:hover { transform: translateY(-1px); }
+.mf-tab:hover::before { opacity: 0.85; transform: scale(1.25); }
+.mf-tab[data-state='active'] {
+  background: rgb(var(--mf-c) / 0.13) !important;
+  color: rgb(var(--mf-c)) !important;
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--mf-c) / 0.28),
+    0 6px 16px -10px rgb(var(--mf-c) / 0.7);
+  font-weight: 600;
+}
+.mf-tab[data-state='active']::before { opacity: 1; transform: scale(1.3); }
+.mf-tab-chats { --mf-c: var(--mf-c-chats); }
+.mf-tab-notes { --mf-c: var(--mf-c-notes); }
+.mf-tab-graph { --mf-c: var(--mf-c-graph); }
+.mf-tab-review { --mf-c: var(--mf-c-review); }
+.mf-tab-sync { --mf-c: var(--mf-c-sync); }
+.mf-chip { transition: transform 200ms cubic-bezier(0.22,1,0.36,1), background-color 200ms ease, box-shadow 200ms ease; }
+.mf-chip:hover { transform: translateY(-1px); }
+.mf-chip:active, .mf-tab:active { transform: translateY(0) scale(0.98); }
+.mf-stagger > * { animation: mf-rise 460ms cubic-bezier(0.22,1,0.36,1) both; }
+.mf-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.mf-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.mf-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.mf-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.mf-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.mf-stagger > *:nth-child(7) { animation-delay: 240ms; }
+.mf-stagger > *:nth-child(8) { animation-delay: 280ms; }
+@media (prefers-reduced-motion: reduce) {
+  .mf-tab, .mf-chip { transition: none !important; }
+  .mf-tab:hover, .mf-chip:hover { transform: none !important; }
+  .mf-stagger > * { animation: none !important; }
 }
 
 /* MindFerry second-brain polish: soft entrance, hover lift, accent details.

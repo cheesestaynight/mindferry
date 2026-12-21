@@ -106,7 +106,7 @@ function ThreadsSection({ query, threadsQuery, source, onSelect }: ThreadsSectio
   }
 
   return (
-    <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
+    <ul className="mf-stagger divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
       {threads.map((thread) => (
         <ThreadRow key={thread.id} thread={thread} onSelect={() => onSelect(thread.id)} />
       ))}
@@ -238,7 +238,7 @@ export default function HubArchiveBrowser({
     <div className="mf-rise flex min-h-0 flex-1 flex-col gap-4 px-1 py-1">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-text-primary font-serif text-2xl font-semibold tracking-tight">{localize('com_ui_context_hub_second_brain_title')}</h2>
+          <h2 className="text-text-primary mf-display text-[28px] font-semibold tracking-tight">{localize('com_ui_context_hub_second_brain_title')}</h2>
           <p className="text-text-secondary text-xs">{localize('com_ui_context_hub_second_brain_hint')}</p>
         </div>
         <a href={clipperHref} draggable onClick={(e) => e.preventDefault()}
@@ -273,7 +273,7 @@ export default function HubArchiveBrowser({
           variant="outline"
           size="sm"
           aria-pressed={surface === undefined}
-          className={surface === undefined ? 'bg-surface-active' : undefined}
+          className={`mf-chip ${surface === undefined ? 'bg-surface-active' : ''}`}
           onClick={() => setSurface(undefined)}
         >
           {localize('com_ui_context_hub_browse_filter_all')}
@@ -284,7 +284,7 @@ export default function HubArchiveBrowser({
             variant="outline"
             size="sm"
             aria-pressed={surface === option}
-            className={surface === option ? 'bg-surface-active' : undefined}
+            className={`mf-chip ${surface === option ? 'bg-surface-active' : ''}`}
             onClick={() => setSurface(option)}
           >
             {localize(SURFACE_LABEL_KEYS[option])}
@@ -301,7 +301,7 @@ export default function HubArchiveBrowser({
             variant="outline"
             size="sm"
             aria-pressed={source === undefined}
-            className={source === undefined ? 'bg-surface-active' : undefined}
+            className={`mf-chip ${source === undefined ? 'bg-surface-active' : ''}`}
             onClick={() => setSource(undefined)}
           >
             {localize('com_ui_context_hub_browse_filter_all')}
@@ -312,7 +312,7 @@ export default function HubArchiveBrowser({
               variant="outline"
               size="sm"
               aria-pressed={source === option}
-              className={source === option ? 'bg-surface-active' : undefined}
+              className={`mf-chip ${source === option ? 'bg-surface-active' : ''}`}
               onClick={() => setSource(option)}
             >
               {sourceLabel(option)}
@@ -329,19 +329,19 @@ export default function HubArchiveBrowser({
           aria-label={localize('com_ui_context_hub_browse_tabs_label')}
           className="bg-surface-secondary grid w-full grid-cols-5 rounded-2xl p-1"
         >
-          <TabsTrigger value="chats" className="min-w-0">
+          <TabsTrigger value="chats" className="mf-tab mf-tab-chats min-w-0">
             {localize('com_ui_context_hub_browse_tab_chats', { 0: threadCount })}
           </TabsTrigger>
-          <TabsTrigger value="notes" className="min-w-0">
+          <TabsTrigger value="notes" className="mf-tab mf-tab-notes min-w-0">
             {localize('com_ui_context_hub_browse_tab_notes', { 0: notes.length })}
           </TabsTrigger>
-          <TabsTrigger value="graph" className="min-w-0">
+          <TabsTrigger value="graph" className="mf-tab mf-tab-graph min-w-0">
             {localize('com_ui_context_hub_browse_tab_graph')}
           </TabsTrigger>
-          <TabsTrigger value="review" className="min-w-0">
+          <TabsTrigger value="review" className="mf-tab mf-tab-review min-w-0">
             {localize('com_ui_context_hub_browse_tab_review', { 0: proposed.length })}
           </TabsTrigger>
-          <TabsTrigger value="sync" className="min-w-0">
+          <TabsTrigger value="sync" className="mf-tab mf-tab-sync min-w-0">
             {localize('com_ui_context_hub_browse_tab_sync')}
           </TabsTrigger>
         </TabsList>
@@ -360,7 +360,7 @@ export default function HubArchiveBrowser({
           {proposed.length === 0 ? (
             <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_review_empty')}</p>
           ) : (
-            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
+            <ul className="mf-stagger divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
               {proposed.map((note) => (
                 <li key={note.id} className="flex flex-col gap-2 px-4 py-3">
                   <span className="text-text-primary text-sm font-medium">{note.title}</span>
@@ -384,7 +384,7 @@ export default function HubArchiveBrowser({
           ) : syncQuery.isError ? (
             <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_browse_load_error')}</p>
           ) : (
-            <ul className="divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
+            <ul className="mf-stagger divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
               {(syncQuery.data?.sources ?? []).map((row) => (
                 <li key={row.source} className="flex flex-col gap-0.5 px-4 py-3">
                   <span className="text-text-primary text-sm font-medium">{sourceLabel(row.source)} · {row.health}</span>

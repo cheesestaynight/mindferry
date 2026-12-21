@@ -89,7 +89,7 @@ export default function GuidedEmptyState() {
       )}
       className="bg-surface-secondary fade-in mx-auto mb-8 w-full max-w-2xl rounded-2xl px-6 py-6"
     >
-      <h2 className="text-text-primary font-serif text-xl font-semibold">
+      <h2 className="text-text-primary mf-display text-xl font-semibold">
         {localize(
           hasSamples
             ? 'com_ui_mindferry_guided_sample_title'
