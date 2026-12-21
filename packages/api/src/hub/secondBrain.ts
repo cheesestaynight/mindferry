@@ -25,7 +25,7 @@ export const renderWeeklyMap = (notes: LinkableNote[]): string =>
 
 /** Sync status board aggregation. */
 export interface SyncSourceStatus { source: string; notes: number; threads: number; lastAt?: Date; proposed: number }
-export function syncBoard(rows: SyncSourceStatus[], now: Date) {
+export function syncBoard(rows: SyncSourceStatus[], now: Date): Array<SyncSourceStatus & { staleDays: number | null; health: string }> {
   return rows.map((r) => ({
     ...r,
     staleDays: r.lastAt ? Math.floor((now.getTime() - r.lastAt.getTime()) / 864e5) : null,
