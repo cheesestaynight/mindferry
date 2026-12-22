@@ -19,6 +19,12 @@ const {
   createHubListNotebooksHandler,
   createHubGetNotebookHandler,
   createHubAskNotebookHandler,
+  createHubAgentNetworkHandler,
+  createHubAddAgentHandler,
+  createHubAgentRulesHandler,
+  createHubCreateAgentTaskHandler,
+  createHubUpdateAgentTaskHandler,
+  createHubReviewAgentTaskHandler,
   createHubSampleStatusHandler,
   createHubAddSampleNotesHandler,
   createHubRemoveSampleNotesHandler,
@@ -235,6 +241,12 @@ router.post('/notes/:id/review', requireJwtAuth, configMiddleware, contextHubBro
 router.get('/notebooks', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubListNotebooksHandler({ methods: db }));
 router.get('/notebooks/:topic', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubGetNotebookHandler({ methods: db }));
 router.post('/notebooks/:topic/ask', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAskNotebookHandler({ methods: db }));
+router.get('/agents', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAgentNetworkHandler({ methods: db }));
+router.post('/agents', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAddAgentHandler({ methods: db }));
+router.patch('/agents/:id/rules', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAgentRulesHandler({ methods: db }));
+router.post('/agents/tasks', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubCreateAgentTaskHandler({ methods: db }));
+router.patch('/agents/tasks/:id', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubUpdateAgentTaskHandler({ methods: db }));
+router.post('/agents/tasks/:id/review', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubReviewAgentTaskHandler({ methods: db }));
 router.get('/sync-status', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubSyncStatusHandler({ methods: db }));
 router.patch('/notes/:id', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubUpdateNoteHandler({ methods: db }));
 router.delete(

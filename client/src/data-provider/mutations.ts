@@ -2358,3 +2358,11 @@ export const useAcceptTermsMutation = (
     onMutate: options?.onMutate,
   });
 };
+
+/** Any Agent Network write, then refresh the board. */
+export const useHubAgentNetworkMutation = <T,>(fn: (vars: T) => Promise<unknown>) => {
+  const queryClient = useQueryClient();
+  return useMutation([MutationKeys.hubAgentNetwork], fn, {
+    onSuccess: () => { queryClient.invalidateQueries([QueryKeys.hubAgents]); },
+  });
+};
