@@ -78,7 +78,7 @@ export function canShareWith(owner: AgentIdentity, reader: AgentIdentity): boole
 export function applyTaskPatch(task: AgentTask, patch: {
   status?: TaskStatus; assignee?: string; result?: string;
   evidence?: { label: string; detail: string; by?: string }; handoffNote?: string;
-}, now = new Date()): AgentTask {
+}, now: Date = new Date()): AgentTask {
   const next: AgentTask = { ...task, evidence: [...task.evidence], handoffs: [...task.handoffs], updatedAt: now.toISOString() };
   if (patch.assignee && patch.assignee !== task.assignee) {
     next.handoffs.push({ from: task.assignee, to: patch.assignee, at: now.toISOString(), note: patch.handoffNote });
@@ -93,7 +93,7 @@ export function applyTaskPatch(task: AgentTask, patch: {
   return next;
 }
 
-export function applyReview(task: AgentTask, decision: 'approve' | 'reject', note?: string, now = new Date()): AgentTask {
+export function applyReview(task: AgentTask, decision: 'approve' | 'reject', note?: string, now: Date = new Date()): AgentTask {
   if (task.status !== 'review') throw new Error('not_in_review');
   return { ...task, status: decision === 'approve' ? 'done' : 'rejected',
     review: { decision, at: now.toISOString(), note }, updatedAt: now.toISOString() };
@@ -101,7 +101,9 @@ export function applyReview(task: AgentTask, decision: 'approve' | 'reject', not
 
 /* ---- persistence over hub notes ---- */
 type Note = { id: string; title: string; text: string; source?: string };
-type Deps = { methods: Pick<HubMethods, 'listHubNotes' | 'appendHubNote' | 'updateHubNote'> };
+export type AgentNetworkDeps = { methods: Pick<HubMethods, 'listHubNotes' | 'appendHubNote' | 'updateHubNote'> };
+export type AgentNetworkHandler<Req = ServerRequest> = (req: Req, res: Response) => Promise<void>;
+export type AgentNetworkParamsHandler = AgentNetworkHandler<ServerRequest & { params: { id?: string } }>;
 
 const encode = (kind: string, data: unknown): string =>
   `Agent Network ${kind}. Managed by MindFerry, edit in the Agents tab.\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``;
@@ -110,11 +112,11 @@ function decode<T>(text: string): T | undefined {
   if (!m) return undefined;
   try { return JSON.parse(m[1]) as T; } catch { return undefined; }
 }
-async function loadNotes(deps: Deps, userId: string): Promise<Note[]> {
+async function loadNotes(deps: AgentNetworkDeps, userId: string): Promise<Note[]> {
   const notes = await deps.methods.listHubNotes(userId, undefined, 1000);
   return notes.filter((n) => n.source === AGENT_NETWORK_SOURCE);
 }
-export async function loadNetwork(deps: Deps, userId: string): Promise<{ agents: AgentIdentity[]; tasks: AgentTask[]; registryNoteId?: string }> {
+export async function loadNetwork(deps: AgentNetworkDeps, userId: string): Promise<{ agents: AgentIdentity[]; tasks: AgentTask[]; registryNoteId?: string }> {
   const notes = await loadNotes(deps, userId);
   const registry = notes.find((n) => n.title === REGISTRY_TITLE);
   const saved = registry ? decode<{ agents: AgentIdentity[] }>(registry.text) : undefined;
@@ -125,12 +127,12 @@ export async function loadNetwork(deps: Deps, userId: string): Promise<{ agents:
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return { agents, tasks, registryNoteId: registry?.id };
 }
-async function saveRegistry(deps: Deps, userId: string, agents: AgentIdentity[], noteId?: string) {
+async function saveRegistry(deps: AgentNetworkDeps, userId: string, agents: AgentIdentity[], noteId?: string) {
   const text = encode('registry', { agents });
   if (noteId) await deps.methods.updateHubNote(userId, noteId, { text });
   else await deps.methods.appendHubNote(userId, { title: REGISTRY_TITLE, text, source: AGENT_NETWORK_SOURCE, category: 'Agent Network' });
 }
-async function saveTask(deps: Deps, userId: string, task: AgentTask) {
+async function saveTask(deps: AgentNetworkDeps, userId: string, task: AgentTask) {
   await deps.methods.updateHubNote(userId, task.id, { title: TASK_PREFIX + task.title.slice(0, 120), text: encode('task', task) });
 }
 
@@ -139,7 +141,7 @@ const bad = (res: Response, message: string, code = 'bad_request', status = 400)
 const str = (v: unknown, max = 500): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 /** GET /api/hub/agents — identities, board, review queue. */
-export function createHubAgentNetworkHandler(deps: Deps) {
+export function createHubAgentNetworkHandler(deps: AgentNetworkDeps): AgentNetworkHandler {
   return async (req: ServerRequest, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const { agents, tasks } = await loadNetwork(deps, userId);
@@ -147,7 +149,7 @@ export function createHubAgentNetworkHandler(deps: Deps) {
   };
 }
 /** POST /api/hub/agents {id,name,role} — add an agent identity. */
-export function createHubAddAgentHandler(deps: Deps) {
+export function createHubAddAgentHandler(deps: AgentNetworkDeps): AgentNetworkHandler {
   return async (req: ServerRequest, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -164,7 +166,7 @@ export function createHubAddAgentHandler(deps: Deps) {
   };
 }
 /** PATCH /api/hub/agents/:id/rules {scope?, canRead?, requiresReview?, status?} */
-export function createHubAgentRulesHandler(deps: Deps) {
+export function createHubAgentRulesHandler(deps: AgentNetworkDeps): AgentNetworkParamsHandler {
   return async (req: ServerRequest & { params: { id?: string } }, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const net = await loadNetwork(deps, userId);
@@ -180,7 +182,7 @@ export function createHubAgentRulesHandler(deps: Deps) {
   };
 }
 /** POST /api/hub/agents/tasks {title, detail?, assignee, createdBy?} */
-export function createHubCreateAgentTaskHandler(deps: Deps) {
+export function createHubCreateAgentTaskHandler(deps: AgentNetworkDeps): AgentNetworkHandler {
   return async (req: ServerRequest, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -201,7 +203,7 @@ export function createHubCreateAgentTaskHandler(deps: Deps) {
   };
 }
 /** PATCH /api/hub/agents/tasks/:id {status?, assignee?, result?, evidence?, handoffNote?} */
-export function createHubUpdateAgentTaskHandler(deps: Deps) {
+export function createHubUpdateAgentTaskHandler(deps: AgentNetworkDeps): AgentNetworkParamsHandler {
   return async (req: ServerRequest & { params: { id?: string } }, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const net = await loadNetwork(deps, userId);
@@ -222,7 +224,7 @@ export function createHubUpdateAgentTaskHandler(deps: Deps) {
   };
 }
 /** POST /api/hub/agents/tasks/:id/review {decision, note?} — Vincent approves or rejects. */
-export function createHubReviewAgentTaskHandler(deps: Deps) {
+export function createHubReviewAgentTaskHandler(deps: AgentNetworkDeps): AgentNetworkParamsHandler {
   return async (req: ServerRequest & { params: { id?: string } }, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const decision = (req.body as { decision?: unknown } | undefined)?.decision;
