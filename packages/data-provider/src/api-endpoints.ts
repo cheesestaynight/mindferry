@@ -349,6 +349,11 @@ export const hubSampleNotes = () => `${BASE_URL}/api/hub/notes/sample`;
 
 export const hubNote = (id: string) => `${BASE_URL}/api/hub/notes/${encodeURIComponent(id)}`;
 export const hubNoteReview = (id: string) => `${BASE_URL}/api/hub/notes/${encodeURIComponent(id)}/review`;
+export const hubAgents = () => `${BASE_URL}/api/hub/agents`;
+export const hubAgentRules = (id: string) => `${BASE_URL}/api/hub/agents/${encodeURIComponent(id)}/rules`;
+export const hubAgentTasks = () => `${BASE_URL}/api/hub/agents/tasks`;
+export const hubAgentTask = (id: string) => `${BASE_URL}/api/hub/agents/tasks/${encodeURIComponent(id)}`;
+export const hubAgentTaskReview = (id: string) => `${BASE_URL}/api/hub/agents/tasks/${encodeURIComponent(id)}/review`;
 export const hubSyncStatus = () => `${BASE_URL}/api/hub/sync-status`;
 export const hubNotebooks = () => `${BASE_URL}/api/hub/notebooks`;
 export const hubNotebook = (topic: string) => `${BASE_URL}/api/hub/notebooks/${encodeURIComponent(topic)}`;

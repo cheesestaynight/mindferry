@@ -107,3 +107,10 @@ export const useHubNotebookQuery = (topic: string | undefined) => {
     refetchOnWindowFocus: false, enabled: queriesEnabled && topic != null,
   });
 };
+
+export const useHubAgentNetworkQuery = () => {
+  const queriesEnabled = useRecoilValue<boolean>(store.queriesEnabled);
+  return useQuery<t.THubAgentNetworkResponse>([QueryKeys.hubAgents], () => dataService.getHubAgentNetwork(), {
+    refetchOnWindowFocus: false, enabled: queriesEnabled,
+  });
+};

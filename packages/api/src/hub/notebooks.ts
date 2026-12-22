@@ -17,7 +17,7 @@ export const topicOf: (n: NotebookNote) => string = (n) =>
 
 export function groupNotebooks(notes: NotebookNote[]): Notebook[] {
   const by = new Map<string, NotebookNote[]>();
-  for (const n of notes.filter(isVisibleNote)) {
+  for (const n of notes.filter((x) => isVisibleNote(x) && x.source !== 'agent-network')) {
     const t = topicOf(n); by.set(t, [...(by.get(t) ?? []), n]);
   }
   return [...by.entries()].map(([topic, rows]) => ({
@@ -28,7 +28,7 @@ export function groupNotebooks(notes: NotebookNote[]): Notebook[] {
   })).sort((a, b) => b.noteCount - a.noteCount || a.topic.localeCompare(b.topic));
 }
 export const notesInNotebook: (notes: NotebookNote[], topic: string) => NotebookNote[] = (notes, topic) =>
-  notes.filter((n) => isVisibleNote(n) && topicOf(n) === topic);
+  notes.filter((n) => isVisibleNote(n) && n.source !== 'agent-network' && topicOf(n) === topic);
 
 const STOP = new Set('the and for with that this from are was were has have had not but you your our their its into about over under than then them they will would can could should khi cho cua trong mot cac nay voi nhu duoc khong tren duoi sau truoc'.split(' '));
 const terms = (s: string): string[] =>

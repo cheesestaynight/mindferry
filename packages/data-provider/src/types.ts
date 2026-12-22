@@ -710,6 +710,10 @@ export type THubCitation = { noteId: string; title: string; excerpt: string };
 export type THubMindMapNode = { label: string; children?: THubMindMapNode[] };
 export type THubNotebookDetail = { topic: string; noteCount: number; sources: Array<{ id: string; title: string; source: string; createdAt: string }>; summary: string; keyPoints: Array<{ text: string; citation: number; source: THubCitation }>; citations: THubCitation[]; mindMap: THubMindMapNode; audio: { lines: Array<{ speaker: string; text: string }>; estimatedSeconds: number } };
 export type THubNotebookAskResponse = { answer: string; citations: THubCitation[]; grounded: boolean };
+export type THubAgent = { id: string; name: string; role: string; color: string; status: 'online' | 'idle' | 'offline'; sharing: { scope: 'project-updates' | 'full' | 'none'; canRead: string[]; requiresReview: boolean } };
+export type THubAgentTaskStatus = 'todo' | 'in_progress' | 'review' | 'done' | 'rejected';
+export type THubAgentTask = { id: string; title: string; detail: string; status: THubAgentTaskStatus; assignee: string; createdBy: string; createdAt: string; updatedAt: string; result?: string; evidence: Array<{ label: string; detail: string; at: string; by: string }>; handoffs: Array<{ from: string; to: string; at: string; note?: string }>; review?: { decision: 'approve' | 'reject'; at: string; note?: string } };
+export type THubAgentNetworkResponse = { agents: THubAgent[]; tasks: THubAgentTask[]; board: Record<THubAgentTaskStatus, THubAgentTask[]>; reviewQueue: THubAgentTask[] };
 export type THubDailyNoteResponse = { note: THubNote; created: boolean };
 export type THubUpdateNoteResponse = { note: THubNote };
 
