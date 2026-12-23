@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 /* Semantic colors live in the component library, in CSS, so one file feeds this app, the published
  * package and @shadcn/lint's token checking. Imported from source rather than from the built
@@ -126,11 +126,11 @@ html {
 }
 
 
-/* MindFerry design round: Fraunces display + Be Vietnam Pro UI (both carry
-   Vietnamese diacritics), per-section accent colors on an indigo base. */
+/* MindFerry design round: Plus Jakarta Sans display (modern geometric,
+   Vietnamese diacritics) + Be Vietnam Pro UI, per-section accents on indigo. */
 :root {
   --theme-font-family: 'Be Vietnam Pro', Inter, system-ui, sans-serif;
-  --theme-display-font-family: 'Fraunces', Georgia, serif;
+  --theme-display-font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, sans-serif;
   --mf-c-chats: 51 65 140;
   --mf-c-notes: 13 122 110;
   --mf-c-graph: 124 58 180;
@@ -139,9 +139,9 @@ html {
   --mf-c-notebooks: 190 90 40;
 }
 .mf-display {
-  font-family: 'Fraunces', Georgia, serif;
-  font-optical-sizing: auto;
-  letter-spacing: -0.015em;
+  font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 .mf-tab {
   --mf-c: var(--mf-c-chats);
@@ -186,7 +186,7 @@ html {
 .mf-tab-agents { --mf-c: 51 65 140; }
 
 /* Agent Network (Lani pass): indigo as ink on warm off-white paper, subtle
-   grain, quiet hairline board, serif names, mono stamps. Motion 150-250ms. */
+   grain, quiet hairline board, geometric display names, mono stamps. Motion 150-250ms. */
 .mf-agents-paper {
   --mf-ink: 43 53 102;
   --mf-paper: 250 247 240;
@@ -219,11 +219,11 @@ html {
 .dark .mf-agent-card { background: rgb(255 255 255 / 0.04); }
 .mf-agent-card:hover { transform: translateY(-2px) scale(1.005); border-color: rgb(var(--mf-ink) / 0.32); }
 .mf-agent-name {
-  font-family: 'Fraunces', Georgia, serif;
-  font-optical-sizing: auto;
+  font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, sans-serif;
+  font-weight: 700;
   font-size: 1.65rem;
   line-height: 1.1;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   color: rgb(var(--mf-ink));
 }
 .mf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.6875rem; letter-spacing: 0.01em; }
