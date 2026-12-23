@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Input, Spinner } from '@librechat/client';
 import { dataService } from 'librechat-data-provider';
 import type { THubAgent, THubAgentConnection, THubAgentTask, THubAgentTaskStatus } from 'librechat-data-provider';
@@ -33,7 +33,7 @@ function ProfileModal({ agent, ownerId, connections, onClose }: {
       <div className="mf-rise bg-surface-primary w-full max-w-lg overflow-hidden rounded-[2rem] shadow-2xl">
         <div className="p-8 pb-6" style={{ background: `linear-gradient(135deg, ${agent.color}26, transparent 70%)` }}>
           <span className="flex items-center gap-4">
-            <span aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-3xl text-2xl font-bold text-white shadow-lg" style={{ background: agent.color }}>
+            <span aria-hidden="true" className="mf-agent-orb mf-agent-orb-lg" style={{ '--mf-orb': agent.color } as React.CSSProperties}>
               {agent.name.slice(0, 1)}
             </span>
             <span>
@@ -117,7 +117,7 @@ function AgentCard({ agent, agents, tasks, ownerId, connections }: {
   return (
     <li className="mf-agent-card flex flex-col gap-3 p-5" style={{ borderLeftColor: agent.color }}>
       <span className="flex items-center gap-3">
-        <span aria-hidden="true" className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-md" style={{ background: agent.color }}>
+        <span aria-hidden="true" className={`mf-agent-orb relative shrink-0 ${paused ? 'mf-agent-orb-paused' : ''}`} style={{ '--mf-orb': agent.color } as React.CSSProperties}>
           {agent.name.slice(0, 1)}
           <span className={`${agent.status === 'online' ? 'mf-status-dot ' : ''}absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${agent.status === 'online' ? 'bg-emerald-500' : agent.status === 'idle' ? 'bg-amber-400' : 'bg-gray-400'}`} />
         </span>
@@ -194,7 +194,7 @@ function AgentCard({ agent, agents, tasks, ownerId, connections }: {
   );
 }
 
-function TaskCard({ task, agents }: { task: THubAgentTask; agents: THubAgent[] }) {
+function TaskCard({ task, agents, onReview }: { task: THubAgentTask; agents: THubAgent[]; onReview?: (task: THubAgentTask, decision: 'approve' | 'reject') => void }) {
   const localize = useLocalize();
   const [evidence, setEvidence] = useState('');
   const [result, setResult] = useState(task.result ?? '');
@@ -206,8 +206,40 @@ function TaskCard({ task, agents }: { task: THubAgentTask; agents: THubAgent[] }
   const dispatch = useHubAgentNetworkMutation(() => dataService.dispatchHubAgentTask(task.id));
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
   const busy = update.isLoading || review.isLoading || dispatch.isLoading;
+  const [dragX, setDragX] = useState(0);
+  const [flying, setFlying] = useState<'approve' | 'reject' | null>(null);
+  const dragStart = useRef<number | null>(null);
+  const decide = (decision: 'approve' | 'reject') => {
+    setFlying(decision);
+    window.setTimeout(() => { review.mutate(decision); onReview?.(task, decision); }, 220);
+  };
+  const swipeable = task.status === 'review' && !busy && !flying;
   return (
-    <li className="mf-task-card flex flex-col gap-1.5 p-3">
+    <li className={`mf-task-card relative flex flex-col gap-1.5 p-3 ${task.status === 'review' ? 'mf-swipe-card' : ''}`}
+      style={task.status === 'review' ? {
+        transform: flying
+          ? `translateX(${flying === 'approve' ? 120 : -120}%) rotate(${flying === 'approve' ? 6 : -6}deg)`
+          : `translateX(${dragX}px) rotate(${dragX / 18}deg)`,
+        opacity: flying ? 0 : 1,
+        transition: dragStart.current !== null && !flying ? 'none' : undefined,
+      } : undefined}
+      onPointerDown={swipeable ? (e) => { dragStart.current = e.clientX; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); } : undefined}
+      onPointerMove={swipeable ? (e) => { if (dragStart.current !== null) setDragX(e.clientX - dragStart.current); } : undefined}
+      onPointerUp={swipeable ? () => {
+        const dx = dragX; dragStart.current = null; setDragX(0);
+        if (dx > 90) decide('approve'); else if (dx < -90) decide('reject');
+      } : undefined}
+      onPointerCancel={swipeable ? () => { dragStart.current = null; setDragX(0); } : undefined}>
+      {task.status === 'review' && (
+        <>
+          <span aria-hidden="true" className="mf-swipe-label mf-swipe-label-approve" style={{ opacity: Math.min(Math.max(dragX / 90, 0), 1) }}>
+            {localize('com_ui_context_hub_review_approve')}
+          </span>
+          <span aria-hidden="true" className="mf-swipe-label mf-swipe-label-reject" style={{ opacity: Math.min(Math.max(-dragX / 90, 0), 1) }}>
+            {localize('com_ui_context_hub_review_reject')}
+          </span>
+        </>
+      )}
       <span className="text-text-primary text-sm font-medium">{task.title}</span>
       <span className="mf-mono text-text-tertiary">
         {nameOf(task.assignee)} · {task.id.slice(0, 8)} · {stamp(task.updatedAt)}
@@ -272,14 +304,17 @@ function TaskCard({ task, agents }: { task: THubAgentTask; agents: THubAgent[] }
         </>
       )}
       {task.status === 'review' && (
-        <span className="flex gap-1">
-          <Button size="sm" disabled={busy} onClick={() => review.mutate('approve')}>
-            {localize('com_ui_context_hub_review_approve')}
-          </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => review.mutate('reject')}>
-            {localize('com_ui_context_hub_review_reject')}
-          </Button>
-        </span>
+        <>
+          <span className="flex gap-1">
+            <Button size="sm" disabled={busy || !!flying} onClick={() => decide('approve')}>
+              {localize('com_ui_context_hub_review_approve')}
+            </Button>
+            <Button size="sm" variant="outline" disabled={busy || !!flying} onClick={() => decide('reject')}>
+              {localize('com_ui_context_hub_review_reject')}
+            </Button>
+          </span>
+          <span className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_swipe_hint')}</span>
+        </>
       )}
     </li>
   );
@@ -294,6 +329,9 @@ export default function HubAgents() {
   const [assignee, setAssignee] = useState('kem');
   const create = useHubAgentNetworkMutation((vars: { title: string; assignee: string }) =>
     dataService.createHubAgentTask({ ...vars, createdBy: 'vincent' }));
+  const [lastDecision, setLastDecision] = useState<{ task: THubAgentTask; decision: 'approve' | 'reject' } | null>(null);
+  const undo = useHubAgentNetworkMutation((taskId: string) =>
+    dataService.updateHubAgentTask(taskId, { status: 'review' }));
   if (query.isLoading) {
     return <div className="flex items-center justify-center py-10"><Spinner className="text-text-secondary h-6 w-6" /></div>;
   }
@@ -312,6 +350,20 @@ export default function HubAgents() {
   return (
     <div className="mf-rise mf-agents-paper flex flex-col gap-4">
       <p className="text-text-secondary text-xs">{localize('com_ui_context_hub_agents_hint')}</p>
+      {lastDecision && (
+        <p className="mf-needs-you flex flex-wrap items-center gap-3 px-4 py-3 text-sm" role="status">
+          <span>{localize(lastDecision.decision === 'approve'
+            ? 'com_ui_context_hub_agents_decision_approved'
+            : 'com_ui_context_hub_agents_decision_rejected', { 0: lastDecision.task.title })}</span>
+          <Button size="sm" variant="outline" disabled={undo.isLoading}
+            onClick={() => { undo.mutate(lastDecision.task.id); setLastDecision(null); }}>
+            {localize('com_ui_context_hub_agents_undo')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setLastDecision(null)}>
+            {localize('com_ui_context_hub_agents_close')}
+          </Button>
+        </p>
+      )}
       {reviewQueue.length > 0 && (
         <p className="mf-needs-you px-4 py-3 text-sm font-semibold" role="status">
           {localize('com_ui_context_hub_agents_needs_you', { 0: String(reviewQueue.length) })}
@@ -350,7 +402,7 @@ export default function HubAgents() {
               <p className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_empty_column')}</p>
             ) : (
               <ul className="flex flex-col gap-2">
-                {board[column].map((task) => <TaskCard key={task.id} task={task} agents={agents} />)}
+                {board[column].map((task) => <TaskCard key={task.id} task={task} agents={agents} onReview={(t, decision) => setLastDecision({ task: t, decision })} />)}
               </ul>
             )}
           </section>
