@@ -4297,7 +4297,7 @@
   "com_ui_context_hub_agents_decision_rejected": "Rejected \"{{0}}\"",
   "com_ui_context_hub_browse_tab_dashboard": "Dashboard",
   "com_ui_context_hub_dash_ingest_hint": "raw in, {{0}} wiki pages compiled",
-  "com_ui_context_hub_dash_query_hint": "citations across {{0}} hub pages",
+  "com_ui_context_hub_dash_query_hint": "{{0}} citations, answer filed to wiki",
   "com_ui_context_hub_dash_lint_hint": "issues found, {{0}}% healthy",
   "com_ui_context_hub_dash_health": "NIGHT CHECK",
   "com_ui_context_hub_dash_health_hint": "orphans, broken links, contested",
@@ -4312,5 +4312,15 @@
   "com_ui_context_hub_dash_orphans": "Orphan pages, no links",
   "com_ui_context_hub_dash_broken": "Broken or unresolved links",
   "com_ui_context_hub_dash_stale": "Stale pages, over 90 days",
-  "com_ui_context_hub_dash_contested_short": "Contested claims waiting"
+  "com_ui_context_hub_dash_contested_short": "Contested claims waiting",
+  "com_ui_context_hub_dash_headline_a": "Your notes argue overnight.",
+  "com_ui_context_hub_dash_headline_b": "You judge",
+  "com_ui_context_hub_dash_headline_c": "in the morning, from",
+  "com_ui_context_hub_dash_headline_d": "raw sources",
+  "com_ui_context_hub_dash_query_v": "reads index first",
+  "com_ui_context_hub_dash_lint_v": "02:00 · {{0}} to review",
+  "com_ui_context_hub_dash_term_you": "what do my notes say, and where do they disagree?",
+  "com_ui_context_hub_dash_term_mf": "index first, then {{0}} wiki pages, {{1}} citations. Good answers are filed back.",
+  "com_ui_context_hub_dash_term_cron": "lint done, {{0}} issues, {{1}} contested waiting for you.",
+  "com_ui_context_hub_dash_needs_review": "{{0}} needs your review"
 }

@@ -186,6 +186,41 @@ html {
 .mf-tab-agents { --mf-c: 51 65 140; }
 .mf-tab-dashboard { --mf-c: 51 65 140; }
 
+/* Second brain dashboard: navy starfield, semantic colors per Buzzoni spec.
+   Blue normal, yellow ingest, purple query, orange lint/contested. */
+.mf-dash-dark {
+  --mf-ink: 203 213 255;
+  background:
+    radial-gradient(rgb(147 197 253 / 0.14) 0.7px, transparent 0.8px),
+    linear-gradient(160deg, #0b1026, #111936 55%, #0a0f22);
+  background-size: 26px 26px, cover;
+  border: 1px solid rgb(147 197 253 / 0.22);
+  border-radius: 1.5rem; color: #e5e9ff; padding: 1.25rem;
+  display: flex; flex-direction: column; gap: 0.85rem;
+}
+.mf-sem-normal { color: #60a5fa; } .mf-sem-ingest { color: #eab308; }
+.mf-sem-query { color: #c084fc; } .mf-sem-lint { color: #fb923c; }
+.mf-dash-hl { border: 1px solid currentColor; border-radius: 999px; padding: 0 0.55em; white-space: nowrap; }
+.mf-dash-dark .mf-dash-pill, .mf-dash-dark .mf-dash-card {
+  background: rgb(255 255 255 / 0.04); border-color: rgb(147 197 253 / 0.2);
+}
+.mf-dash-dark .mf-dash-pill { border-top: 3px solid currentColor; }
+.mf-dash-bar { display: block; height: 5px; border-radius: 999px; background: rgb(255 255 255 / 0.12); overflow: hidden; min-width: 3.5rem; }
+.mf-dash-bar > span { display: block; height: 100%; border-radius: 999px; background: currentColor; transition: width 600ms ease; }
+.mf-dash-terminal {
+  border: 1px solid rgb(147 197 253 / 0.2); border-radius: 1rem; padding: 0.8rem 1rem;
+  background: rgb(0 0 0 / 0.35); font-size: 0.8125rem; line-height: 1.7;
+}
+.mf-dash-front { font-size: 0.75rem; line-height: 1.55; opacity: 0.85; margin: 0.4rem 0; white-space: pre-wrap; }
+.mf-dash-claim { border: 1px solid currentColor; border-radius: 0.75rem; padding: 0.55rem 0.75rem; font-size: 0.8125rem; color: #e5e9ff; display: flex; flex-direction: column; gap: 0.25rem; }
+.mf-dash-matrix { border-collapse: separate; border-spacing: 3px; font-size: 0.625rem; margin-top: 0.5rem; }
+.mf-dash-matrix th { font-weight: 400; opacity: 0.7; text-align: left; padding-right: 0.4rem; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mf-dash-matrix td { width: 18px; height: 18px; border-radius: 4px; background: rgb(255 255 255 / 0.07); }
+.mf-dash-matrix td.mf-cell-on { background: #3b82f6; box-shadow: 0 0 8px rgb(59 130 246 / 0.65); }
+.mf-dash-night { display: flex; align-items: center; gap: 0.6rem; }
+.mf-dash-dark .mf-dash-list li { border-bottom-color: rgb(147 197 253 / 0.14); }
+@media (prefers-reduced-motion: reduce) { .mf-dash-bar > span { transition: none !important; } }
+
 /* Second brain dashboard: LLM-wiki status on indigo paper, Plus Jakarta. */
 .mf-dashboard { display: flex; flex-direction: column; gap: 0.85rem; }
 .mf-dash-pill {
