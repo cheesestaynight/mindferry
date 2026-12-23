@@ -184,6 +184,40 @@ html {
 .mf-tab-sync { --mf-c: var(--mf-c-sync); }
 .mf-tab-notebooks { --mf-c: var(--mf-c-notebooks); }
 .mf-tab-agents { --mf-c: 51 65 140; }
+.mf-tab-dashboard { --mf-c: 51 65 140; }
+
+/* Second brain dashboard: LLM-wiki status on indigo paper, Plus Jakarta. */
+.mf-dashboard { display: flex; flex-direction: column; gap: 0.85rem; }
+.mf-dash-pill {
+  flex: 1 1 9rem; display: flex; flex-direction: column; gap: 0.1rem;
+  border: 1px solid var(--mf-hairline); border-top: 3px solid rgb(var(--mf-ink));
+  border-radius: 1rem; padding: 0.7rem 0.9rem; background: rgb(255 253 248 / 0.72);
+  transition: transform 320ms var(--mf-spring);
+}
+.dark .mf-dash-pill { background: rgb(255 255 255 / 0.04); }
+.mf-dash-pill:hover { transform: translateY(-2px); }
+.mf-dash-pill-k { font-weight: 700; letter-spacing: 0.12em; opacity: 0.75; }
+.mf-dash-flow {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  border: 1px solid var(--mf-hairline); border-radius: 999px; padding: 0.45rem 0.8rem;
+  background: rgb(var(--mf-ink) / 0.06); font-size: 0.75rem; font-weight: 600;
+}
+.mf-dash-step { white-space: nowrap; }
+.mf-dash-card {
+  border: 1px solid var(--mf-hairline); border-radius: 1rem; padding: 0.9rem 1rem;
+  background: rgb(255 253 248 / 0.55);
+}
+.dark .mf-dash-card { background: rgb(255 255 255 / 0.03); }
+.mf-dash-list { margin-top: 0.5rem; }
+.mf-dash-list li {
+  display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0;
+  border-bottom: 1px solid rgb(var(--mf-ink) / 0.08); font-size: 0.8125rem;
+}
+.mf-dash-list li:last-child { border-bottom: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .mf-dash-pill { transition: none !important; }
+  .mf-dash-pill:hover { transform: none !important; }
+}
 
 /* Agent Network (Lani pass): indigo as ink on warm off-white paper, subtle
    grain, quiet hairline board, geometric display names, mono stamps. Motion 150-250ms. */
