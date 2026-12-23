@@ -34,3 +34,4 @@ export * from './oauth/rateLimits';
 export * from './links';
 export * from './secondBrain';
 export * from './agentNetwork';
+export * from './boethaComponents';

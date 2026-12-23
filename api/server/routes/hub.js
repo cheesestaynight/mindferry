@@ -31,6 +31,7 @@ const {
   createHubPublicAgentHandler,
   createHubAgentInviteHandler,
   createHubAgentConnectHandler,
+  createHubComponentsHandler,
   createHubSampleStatusHandler,
   createHubAddSampleNotesHandler,
   createHubRemoveSampleNotesHandler,
@@ -247,6 +248,8 @@ router.post('/notes/:id/review', requireJwtAuth, configMiddleware, contextHubBro
 router.get('/notebooks', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubListNotebooksHandler({ methods: db }));
 router.get('/notebooks/:topic', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubGetNotebookHandler({ methods: db }));
 router.post('/notebooks/:topic/ask', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAskNotebookHandler({ methods: db }));
+router.get('/components', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubComponentsHandler());
+router.get('/components/:id', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubComponentsHandler());
 router.get('/agents', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAgentNetworkHandler({ methods: db }));
 router.post('/agents', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAddAgentHandler({ methods: db }));
 router.patch('/agents/:id/rules', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAgentRulesHandler({ methods: db }));

@@ -4290,5 +4290,9 @@
   "com_ui_context_hub_agents_activity_dispatch": "Dispatch {{0}} for \"{{1}}\"",
   "com_ui_context_hub_agents_activity_review": "You {{0}} \"{{1}}\"",
   "com_ui_context_hub_agents_activity_approved": "approved",
-  "com_ui_context_hub_agents_activity_rejected": "rejected"
+  "com_ui_context_hub_agents_activity_rejected": "rejected",
+  "com_ui_context_hub_agents_swipe_hint": "Drag right to approve, left to reject. Undo stays available.",
+  "com_ui_context_hub_agents_undo": "Undo",
+  "com_ui_context_hub_agents_decision_approved": "Approved \"{{0}}\"",
+  "com_ui_context_hub_agents_decision_rejected": "Rejected \"{{0}}\""
 }

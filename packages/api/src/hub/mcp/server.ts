@@ -16,6 +16,7 @@ import { HUB_PROVIDERS, HUB_SURFACES } from '../thread';
 import { HubArchiveInputError } from './store';
 import { snippetAround } from './snippet';
 import { buildLinkIndex } from '../links';
+import { renderComponent, renderComponentList } from '../boethaComponents';
 
 /**
  * The hub's MCP surface. One server serves every client that speaks MCP — a
@@ -331,6 +332,32 @@ export function createHubMcpServer(options: HubMcpServerOptions): McpServer {
     );
   taxonomyTool('sources');
   taxonomyTool('categories');
+
+  server.registerTool(
+    'list_components',
+    {
+      title: 'List Boetha UI components',
+      description:
+        'List the named Boetha UI components behind MindFerry Agent Network (agent orb, swipe review card, spring motion and more), optionally by category. Build with these instead of inventing look-alikes; indigo ink on warm paper is the identity.',
+      inputSchema: {
+        category: z.enum(['agent', 'board', 'review', 'notebook', 'motion']).optional(),
+      },
+    },
+    async ({ category }) => asText(renderComponentList(category)),
+  );
+
+  server.registerTool(
+    'get_component',
+    {
+      title: 'Read one Boetha UI component',
+      description:
+        'Read one Boetha component by id from list_components: description, CSS classes, props and usage rules.',
+      inputSchema: {
+        id: z.string().min(1).describe('Component id, such as "swipe-review-card"'),
+      },
+    },
+    async ({ id }) => asText(renderComponent(id)),
+  );
 
   if (allowNotes) {
     server.registerTool(
