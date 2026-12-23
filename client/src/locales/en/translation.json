@@ -4261,5 +4261,18 @@
   "com_ui_context_hub_agents_result_placeholder": "Result summary",
   "com_ui_context_hub_agents_scope_project": "project updates only",
   "com_ui_context_hub_agents_scope_full": "full context",
-  "com_ui_context_hub_agents_scope_none": "nothing"
+  "com_ui_context_hub_agents_scope_none": "nothing",
+  "com_ui_context_hub_agents_dispatch": "Dispatch",
+  "com_ui_context_hub_agents_dispatch_status": "Dispatch: {{0}}",
+  "com_ui_context_hub_agents_view_profile": "View profile",
+  "com_ui_context_hub_agents_copy_public_link": "Copy public link",
+  "com_ui_context_hub_agents_create_invite": "Create invite link",
+  "com_ui_context_hub_agents_link_copied": "Link copied",
+  "com_ui_context_hub_agents_public": "Public",
+  "com_ui_context_hub_agents_private": "Private",
+  "com_ui_context_hub_agents_work": "Work",
+  "com_ui_context_hub_agents_play": "Play",
+  "com_ui_context_hub_agents_connections": "{{0}} connections",
+  "com_ui_context_hub_agents_close": "Close",
+  "com_ui_context_hub_agents_invite_hint": "Anyone with this link can connect once. It expires in 7 days."
 }

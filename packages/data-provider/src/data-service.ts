@@ -1602,7 +1602,7 @@ export function getHubAgentNetwork(): Promise<t.THubAgentNetworkResponse> {
 export function addHubAgent(agent: { id: string; name: string; role?: string }): Promise<{ agent: t.THubAgent }> {
   return request.post(endpoints.hubAgents(), agent);
 }
-export function updateHubAgentRules(id: string, rules: Partial<t.THubAgent['sharing']> & { status?: t.THubAgent['status'] }): Promise<{ agent: t.THubAgent }> {
+export function updateHubAgentRules(id: string, rules: Partial<t.THubAgent['sharing']> & { status?: t.THubAgent['status']; profile?: Partial<t.THubAgentProfile> }): Promise<{ agent: t.THubAgent }> {
   return request.patch(endpoints.hubAgentRules(id), rules);
 }
 export function createHubAgentTask(task: { title: string; detail?: string; assignee: string; createdBy?: string }): Promise<{ task: t.THubAgentTask }> {
@@ -1613,6 +1613,12 @@ export function updateHubAgentTask(id: string, patch: { status?: t.THubAgentTask
 }
 export function reviewHubAgentTask(id: string, decision: 'approve' | 'reject', note?: string): Promise<{ task: t.THubAgentTask }> {
   return request.post(endpoints.hubAgentTaskReview(id), { decision, note });
+}
+export function dispatchHubAgentTask(id: string): Promise<{ task: t.THubAgentTask; dispatch: t.THubAgentDispatch }> {
+  return request.post(endpoints.hubAgentTaskDispatch(id), {});
+}
+export function createHubAgentInvite(id: string): Promise<{ token: string; agentId: string; expiresAt: string; connectPath: string }> {
+  return request.post(endpoints.hubAgentInvite(id), {});
 }
 export function listHubNotes(threadId?: string): Promise<t.TListHubNotesResponse> {
   const suffix = threadId ? `?threadId=${encodeURIComponent(threadId)}` : '';

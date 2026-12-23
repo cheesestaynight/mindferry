@@ -25,6 +25,12 @@ const {
   createHubCreateAgentTaskHandler,
   createHubUpdateAgentTaskHandler,
   createHubReviewAgentTaskHandler,
+  createHubDispatchAgentTaskHandler,
+  createHubDispatchQueueHandler,
+  createHubAgentCallbackHandler,
+  createHubPublicAgentHandler,
+  createHubAgentInviteHandler,
+  createHubAgentConnectHandler,
   createHubSampleStatusHandler,
   createHubAddSampleNotesHandler,
   createHubRemoveSampleNotesHandler,
@@ -247,6 +253,15 @@ router.patch('/agents/:id/rules', requireJwtAuth, configMiddleware, contextHubBr
 router.post('/agents/tasks', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubCreateAgentTaskHandler({ methods: db }));
 router.patch('/agents/tasks/:id', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubUpdateAgentTaskHandler({ methods: db }));
 router.post('/agents/tasks/:id/review', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubReviewAgentTaskHandler({ methods: db }));
+router.post('/agents/tasks/:id/dispatch', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubDispatchAgentTaskHandler({ methods: db }));
+router.get('/agents/dispatch/queue', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubDispatchQueueHandler({ methods: db }));
+router.post('/agents/:id/invite', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAgentInviteHandler({ methods: db }));
+/** Public agent profile, invite connect and dispatch callback: no JWT.
+ *  Profile exposes public fields only; connect and callback are gated by
+ *  one-time hashed tokens. */
+router.get('/agents/public/:id', configMiddleware, contextHubBrowseLimiter, createHubPublicAgentHandler({ methods: db }));
+router.post('/agents/connect/:token', configMiddleware, contextHubBrowseLimiter, createHubAgentConnectHandler({ methods: db }));
+router.post('/agents/tasks/:id/callback', configMiddleware, contextHubBrowseLimiter, createHubAgentCallbackHandler({ methods: db }));
 router.get('/sync-status', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubSyncStatusHandler({ methods: db }));
 router.patch('/notes/:id', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubUpdateNoteHandler({ methods: db }));
 router.delete(
