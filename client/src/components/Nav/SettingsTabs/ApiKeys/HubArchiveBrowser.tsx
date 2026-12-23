@@ -35,6 +35,7 @@ import HubNoteList from './HubNoteList';
 import HubNoteTable from './HubNoteTable';
 import HubNotebooks from './HubNotebooks';
 import HubAgents from './HubAgents';
+import HubDashboard from './HubDashboard';
 import { useLocalize } from '~/hooks';
 import store from '~/store';
 
@@ -117,7 +118,7 @@ function ThreadsSection({ query, threadsQuery, source, onSelect }: ThreadsSectio
 }
 
 /** Chats come first: they are what "Continue in chat" works from, and notes are long enough to bury them. */
-type ArchiveTab = 'chats' | 'notes' | 'notebooks' | 'agents' | 'graph' | 'review' | 'sync';
+type ArchiveTab = 'dashboard' | 'chats' | 'notes' | 'notebooks' | 'agents' | 'graph' | 'review' | 'sync';
 
 function matchesQuery(note: THubNote, query: string): boolean {
   const needle = query.trim().toLowerCase();
@@ -175,7 +176,7 @@ export default function HubArchiveBrowser({
   const [surface, setSurface] = useState<THubSurface | undefined>(undefined);
   const [source, setSource] = useState<string | undefined>(undefined);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
-  const [tab, setTab] = useState<ArchiveTab>('chats');
+  const [tab, setTab] = useState<ArchiveTab>('dashboard');
   const [noteView, setNoteView] = useState<'list' | 'table'>('list');
   const searchRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
@@ -330,8 +331,11 @@ export default function HubArchiveBrowser({
       >
         <TabsList
           aria-label={localize('com_ui_context_hub_browse_tabs_label')}
-          className="bg-surface-secondary grid w-full grid-cols-7 rounded-2xl p-1"
+          className="bg-surface-secondary grid w-full grid-cols-8 rounded-2xl p-1"
         >
+          <TabsTrigger value="dashboard" className="mf-tab mf-tab-dashboard min-w-0">
+            {localize('com_ui_context_hub_browse_tab_dashboard')}
+          </TabsTrigger>
           <TabsTrigger value="chats" className="mf-tab mf-tab-chats min-w-0">
             {localize('com_ui_context_hub_browse_tab_chats', { 0: threadCount })}
           </TabsTrigger>
@@ -354,6 +358,11 @@ export default function HubArchiveBrowser({
             {localize('com_ui_context_hub_browse_tab_sync')}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="dashboard" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
+          <HubDashboard notes={allNotes} syncSources={syncQuery.data?.sources ?? []}
+            threadCount={threadCount} isLoading={notesQuery.isLoading} isError={notesQuery.isError}
+            onOpenReview={() => setTab('review')} onOpenGraph={() => setTab('graph')} />
+        </TabsContent>
         <TabsContent value="chats" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <ThreadsSection
             query={query}
