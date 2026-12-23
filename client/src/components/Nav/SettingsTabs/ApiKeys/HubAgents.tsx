@@ -13,6 +13,7 @@ const SCOPE_KEYS: Record<THubAgent['sharing']['scope'], string> = {
 };
 const isPublic = (a: THubAgent) => a.profile?.visibility === 'public' && a.sharing.scope !== 'none';
 const copyText = async (text: string) => { try { await navigator.clipboard.writeText(text); } catch { /* clipboard unavailable */ } };
+const stamp = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function ProfileModal({ agent, ownerId, connections, onClose }: {
   agent: THubAgent; ownerId: string; connections: THubAgentConnection[]; onClose: () => void;
@@ -36,9 +37,9 @@ function ProfileModal({ agent, ownerId, connections, onClose }: {
               {agent.name.slice(0, 1)}
             </span>
             <span>
-              <span className="text-text-primary block text-2xl font-semibold">{agent.name}</span>
+              <span className="mf-agent-name block">{agent.name}</span>
               <span className="text-text-secondary block text-sm">{p?.headline || agent.role}</span>
-              <span className="text-text-tertiary block text-xs">{agent.status} · {localize('com_ui_context_hub_agents_connections', { 0: String(mine.length) })}</span>
+              <span className="mf-mono text-text-tertiary block">{agent.id} · {agent.status} · {localize('com_ui_context_hub_agents_connections', { 0: String(mine.length) })}</span>
             </span>
           </span>
           {p?.bio && <p className="text-text-secondary mt-4 text-sm leading-relaxed">{p.bio}</p>}
@@ -95,8 +96,8 @@ function ProfileModal({ agent, ownerId, connections, onClose }: {
   );
 }
 
-function AgentCard({ agent, agents, ownerId, connections }: {
-  agent: THubAgent; agents: THubAgent[]; ownerId: string; connections: THubAgentConnection[];
+function AgentCard({ agent, agents, tasks, ownerId, connections }: {
+  agent: THubAgent; agents: THubAgent[]; tasks: THubAgentTask[]; ownerId: string; connections: THubAgentConnection[];
 }) {
   const localize = useLocalize();
   const [showProfile, setShowProfile] = useState(false);
@@ -104,18 +105,25 @@ function AgentCard({ agent, agents, ownerId, connections }: {
     dataService.updateHubAgentRules(agent.id, { scope }));
   const visibility = useHubAgentNetworkMutation((v: 'public' | 'private') =>
     dataService.updateHubAgentRules(agent.id, { profile: { visibility: v } }));
+  const pause = useHubAgentNetworkMutation((status: THubAgent['status']) =>
+    dataService.updateHubAgentRules(agent.id, { status }));
+  const mine = tasks.filter((t) => t.assignee === agent.id);
+  const nowTask = mine.find((t) => t.status === 'in_progress') ?? mine.find((t) => t.status === 'review');
+  const reviewCount = mine.filter((t) => t.status === 'review').length;
+  const paused = agent.status !== 'online';
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
   const p = agent.profile;
   const count = connections.filter((c) => c.agentId === agent.id).length;
   return (
-    <li className="mf-lift border-border-light bg-surface-secondary flex flex-col gap-3 overflow-hidden rounded-[1.75rem] border p-6 shadow-md">
+    <li className="mf-agent-card flex flex-col gap-3 p-5" style={{ borderLeftColor: agent.color }}>
       <span className="flex items-center gap-3">
         <span aria-hidden="true" className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-md" style={{ background: agent.color }}>
           {agent.name.slice(0, 1)}
-          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${agent.status === 'online' ? 'bg-emerald-500' : agent.status === 'idle' ? 'bg-amber-400' : 'bg-gray-400'}`} />
+          <span className={`${agent.status === 'online' ? 'mf-status-dot ' : ''}absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${agent.status === 'online' ? 'bg-emerald-500' : agent.status === 'idle' ? 'bg-amber-400' : 'bg-gray-400'}`} />
         </span>
         <span className="min-w-0">
-          <span className="text-text-primary block truncate text-base font-semibold">{agent.name}</span>
+          <span className="mf-agent-name block truncate">{agent.name}</span>
+          <span className="mf-mono text-text-tertiary block">{agent.id} · {agent.status}</span>
           <span className="text-text-tertiary block truncate text-xs">{p?.headline || agent.role}</span>
         </span>
         <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${isPublic(agent) ? 'bg-emerald-500/15 text-emerald-600' : 'bg-surface-primary text-text-tertiary'}`}>
@@ -123,6 +131,27 @@ function AgentCard({ agent, agents, ownerId, connections }: {
         </span>
       </span>
       <span className="text-text-secondary text-sm leading-relaxed">{agent.role}</span>
+      <span className="flex items-center gap-2 text-sm" aria-live="polite">
+        <span aria-hidden="true" className={`${nowTask && !paused ? 'mf-status-dot ' : ''}h-2 w-2 shrink-0 rounded-full ${paused ? 'bg-amber-400' : nowTask ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+        <span className="min-w-0 truncate">
+          {paused
+            ? localize('com_ui_context_hub_agents_now_paused')
+            : nowTask
+              ? localize('com_ui_context_hub_agents_now', { 0: nowTask.title })
+              : localize('com_ui_context_hub_agents_now_idle')}
+        </span>
+        {nowTask && <span className="mf-mono text-text-tertiary shrink-0">{stamp(nowTask.updatedAt)}</span>}
+      </span>
+      <span className="flex flex-wrap gap-1.5">
+        <Button size="sm" variant="outline" disabled={pause.isLoading}
+          onClick={() => pause.mutate(paused ? 'online' : 'idle')}>
+          {localize(paused ? 'com_ui_context_hub_agents_resume' : 'com_ui_context_hub_agents_pause')}
+        </Button>
+        <Button size="sm" variant={reviewCount > 0 ? 'default' : 'outline'}
+          onClick={() => document.getElementById('mf-agents-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          {localize('com_ui_context_hub_agents_review_count', { 0: String(reviewCount) })}
+        </Button>
+      </span>
       {p && p.tags.length > 0 && (
         <span className="flex flex-wrap gap-1.5">
           {p.tags.map((t) => <span key={t} className="bg-surface-primary text-text-secondary rounded-full px-2.5 py-1 text-xs">{t}</span>)}
@@ -178,15 +207,15 @@ function TaskCard({ task, agents }: { task: THubAgentTask; agents: THubAgent[] }
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
   const busy = update.isLoading || review.isLoading || dispatch.isLoading;
   return (
-    <li className="border-border-light bg-surface-primary flex flex-col gap-1.5 rounded-2xl border p-3 shadow-sm">
+    <li className="mf-task-card flex flex-col gap-1.5 p-3">
       <span className="text-text-primary text-sm font-medium">{task.title}</span>
-      <span className="text-text-tertiary text-xs">
-        {nameOf(task.assignee)} · {new Date(task.updatedAt).toLocaleString()}
+      <span className="mf-mono text-text-tertiary">
+        {nameOf(task.assignee)} · {task.id.slice(0, 8)} · {stamp(task.updatedAt)}
       </span>
       {task.detail && <span className="text-text-secondary line-clamp-3 text-xs">{task.detail}</span>}
       {task.handoffs.length > 0 && (
         <span className="text-text-tertiary text-xs">
-          {task.handoffs.map((h) => `${nameOf(h.from)} to ${nameOf(h.to)}`).join(' · ')}
+          {task.handoffs.map((h) => `${nameOf(h.from)} to ${nameOf(h.to)} (${stamp(h.at)})`).join(' · ')}
         </span>
       )}
       {task.dispatch && (
@@ -271,12 +300,25 @@ export default function HubAgents() {
   if (query.isError || !query.data) {
     return <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_browse_load_error')}</p>;
   }
-  const { agents, board, connections, ownerId } = query.data;
+  const { agents, board, connections, ownerId, tasks, reviewQueue } = query.data;
+  const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
+  const activity = tasks.flatMap((t) => [
+    { at: t.createdAt, text: localize('com_ui_context_hub_agents_activity_created', { 0: nameOf(t.createdBy), 1: t.title, 2: nameOf(t.assignee) }) },
+    ...t.handoffs.map((h) => ({ at: h.at, text: localize('com_ui_context_hub_agents_activity_handoff', { 0: nameOf(h.from), 1: t.title, 2: nameOf(h.to) }) })),
+    ...t.evidence.map((e) => ({ at: e.at, text: localize('com_ui_context_hub_agents_activity_evidence', { 0: nameOf(e.by), 1: t.title, 2: e.detail }) })),
+    ...(t.dispatch ? [{ at: t.dispatch.completedAt ?? t.dispatch.sentAt ?? t.dispatch.queuedAt, text: localize('com_ui_context_hub_agents_activity_dispatch', { 0: t.dispatch.status, 1: t.title }) }] : []),
+    ...(t.review ? [{ at: t.review.at, text: localize('com_ui_context_hub_agents_activity_review', { 0: localize(t.review.decision === 'approve' ? 'com_ui_context_hub_agents_activity_approved' : 'com_ui_context_hub_agents_activity_rejected'), 1: t.title }) }] : []),
+  ]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
   return (
-    <div className="mf-rise flex flex-col gap-4">
+    <div className="mf-rise mf-agents-paper flex flex-col gap-4">
       <p className="text-text-secondary text-xs">{localize('com_ui_context_hub_agents_hint')}</p>
-      <ul className="mf-stagger grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
-        {agents.map((agent) => <AgentCard key={agent.id} agent={agent} agents={agents} ownerId={ownerId} connections={connections ?? []} />)}
+      {reviewQueue.length > 0 && (
+        <p className="mf-needs-you px-4 py-3 text-sm font-semibold" role="status">
+          {localize('com_ui_context_hub_agents_needs_you', { 0: String(reviewQueue.length) })}
+        </p>
+      )}
+      <ul className="mf-stagger grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        {agents.map((agent) => <AgentCard key={agent.id} agent={agent} agents={agents} tasks={tasks} ownerId={ownerId} connections={connections ?? []} />)}
       </ul>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => {
         e.preventDefault();
@@ -297,11 +339,12 @@ export default function HubAgents() {
       </form>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         {COLUMNS.map((column) => (
-          <section key={column} aria-label={localize(`com_ui_context_hub_agents_board_${column}`)}
-            className="bg-surface-secondary flex flex-col gap-2 rounded-3xl p-3">
-            <h3 className="text-text-primary text-sm font-semibold">
+          <section key={column} id={column === 'review' ? 'mf-agents-review' : undefined}
+            aria-label={localize(`com_ui_context_hub_agents_board_${column}`)}
+            className={`mf-board-col flex flex-col gap-2 p-3 ${column === 'review' && board[column].length > 0 ? 'mf-board-col-needs-you' : ''}`}>
+            <h3 className={`${column === 'review' ? 'mf-display text-base' : 'text-sm'} text-text-primary font-semibold`}>
               {localize(`com_ui_context_hub_agents_board_${column}`)}{' '}
-              <span className="text-text-tertiary text-xs font-normal">{board[column].length}</span>
+              <span className="mf-mono text-text-tertiary font-normal">{board[column].length}</span>
             </h3>
             {board[column].length === 0 ? (
               <p className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_empty_column')}</p>
@@ -313,6 +356,21 @@ export default function HubAgents() {
           </section>
         ))}
       </div>
+      <section aria-label={localize('com_ui_context_hub_agents_activity')} className="mf-activity pt-3">
+        <h3 className="mf-display text-text-primary text-lg font-semibold">{localize('com_ui_context_hub_agents_activity')}</h3>
+        {activity.length === 0 ? (
+          <p className="text-text-tertiary py-2 text-xs">{localize('com_ui_context_hub_agents_activity_empty')}</p>
+        ) : (
+          <ul>
+            {activity.map((event, i) => (
+              <li key={`${event.at}-${i}`} className="flex items-baseline gap-3 px-1 py-2">
+                <span className="mf-mono text-text-tertiary shrink-0">{stamp(event.at)}</span>
+                <span className="text-text-secondary text-sm">{event.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

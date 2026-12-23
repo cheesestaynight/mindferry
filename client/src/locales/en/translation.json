@@ -4274,5 +4274,21 @@
   "com_ui_context_hub_agents_play": "Play",
   "com_ui_context_hub_agents_connections": "{{0}} connections",
   "com_ui_context_hub_agents_close": "Close",
-  "com_ui_context_hub_agents_invite_hint": "Anyone with this link can connect once. It expires in 7 days."
+  "com_ui_context_hub_agents_invite_hint": "Anyone with this link can connect once. It expires in 7 days.",
+  "com_ui_context_hub_agents_now": "Now: {{0}}",
+  "com_ui_context_hub_agents_now_idle": "Now: idle, waiting for work",
+  "com_ui_context_hub_agents_now_paused": "Now: paused",
+  "com_ui_context_hub_agents_pause": "Pause",
+  "com_ui_context_hub_agents_resume": "Resume",
+  "com_ui_context_hub_agents_review_count": "Review ({{0}})",
+  "com_ui_context_hub_agents_needs_you": "Needs you: {{0}} waiting for your review",
+  "com_ui_context_hub_agents_activity": "Activity",
+  "com_ui_context_hub_agents_activity_empty": "No activity yet. Create a task to start the trail.",
+  "com_ui_context_hub_agents_activity_created": "{{0}} created \"{{1}}\" for {{2}}",
+  "com_ui_context_hub_agents_activity_handoff": "{{0}} handed \"{{1}}\" to {{2}}",
+  "com_ui_context_hub_agents_activity_evidence": "{{0}} added evidence to \"{{1}}\": {{2}}",
+  "com_ui_context_hub_agents_activity_dispatch": "Dispatch {{0}} for \"{{1}}\"",
+  "com_ui_context_hub_agents_activity_review": "You {{0}} \"{{1}}\"",
+  "com_ui_context_hub_agents_activity_approved": "approved",
+  "com_ui_context_hub_agents_activity_rejected": "rejected"
 }
