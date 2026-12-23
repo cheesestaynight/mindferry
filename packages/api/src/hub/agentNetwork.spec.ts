@@ -107,3 +107,127 @@ describe('handlers over hub notes', () => {
     expect(out.status).toBe(409);
   });
 });
+
+import {
+  createHubAgentCallbackHandler, createHubAgentConnectHandler,
+  createHubAgentInviteHandler, createHubDispatchAgentTaskHandler,
+  createHubDispatchQueueHandler, createHubPublicAgentHandler,
+  publicProfileOf, webhookUrlFor,
+} from './agentNetwork';
+
+describe('dispatch, public profiles, invite connect', () => {
+  function fakeStore() {
+    const notes: Array<{ id: string; title: string; text: string; source?: string; category?: string }> = [];
+    let seq = 0;
+    const methods = {
+      listHubNotes: async () => notes,
+      appendHubNote: async (_u: string, n: { title: string; text: string; source?: string; category?: string }) => {
+        const note = { ...n, id: `n${++seq}` }; notes.push(note); return note;
+      },
+      updateHubNote: async (_u: string, id: string, patch: { title?: string; text?: string }) => {
+        const note = notes.find((n) => n.id === id); if (!note) return null;
+        Object.assign(note, patch); return note;
+      },
+    };
+    return { notes, methods: methods as never };
+  }
+  const req = (body: unknown = {}, params: Record<string, string> = {}, query: Record<string, string> = {}) =>
+    ({ user: { id: 'u1' }, config: { contextHub: { enabled: true } }, body, params, query, headers: {} } as never);
+  function res() {
+    const out: { status: number; body: any } = { status: 0, body: undefined };
+    const r = { status: (s: number) => { out.status = s; return r; }, json: (b: unknown) => { out.body = b; return r; } };
+    return { out, r: r as never };
+  }
+  async function makeTask(methods: never, assignee = 'hermes') {
+    const { out, r } = res();
+    await createHubCreateAgentTaskHandler({ methods })(req({ title: 'Run backup', assignee }), r);
+    return out.body.task.id as string;
+  }
+
+  it('webhook env mapping', () => {
+    expect(webhookUrlFor('hermes', { HERMES_WEBHOOK_URL: 'https://x/h' })).toBe('https://x/h');
+    expect(webhookUrlFor('openclaw', {})).toBeUndefined();
+    expect(webhookUrlFor('kem', { AGENT_WEBHOOK_KEM_URL: 'ftp://x' })).toBeUndefined();
+  });
+
+  it('dispatch without webhook queues; callback with token lands in review', async () => {
+    const { methods } = fakeStore();
+    const id = await makeTask(methods);
+    let { out, r } = res();
+    await createHubDispatchAgentTaskHandler({ methods, env: {} })(req({}, { id }), r);
+    expect(out.status).toBe(200);
+    expect(out.body.dispatch.status).toBe('queued');
+    expect(out.body.task.status).toBe('in_progress');
+    expect(JSON.stringify(out.body.task)).not.toContain('callbackTokenHash');
+    const token = out.body.callbackToken as string;
+    ({ out, r } = res());
+    await createHubDispatchQueueHandler({ methods })(req(), r);
+    expect(out.body.queue).toHaveLength(1);
+    ({ out, r } = res());
+    await createHubAgentCallbackHandler({ methods })(
+      req({ token: 'u1.' + id + '.wrong', result: 'x' }, { id }), r);
+    expect(out.status).toBe(401);
+    ({ out, r } = res());
+    await createHubAgentCallbackHandler({ methods })(
+      req({ token, result: 'backup done', evidence: { label: 'log', detail: 'exit 0' } }, { id }), r);
+    expect(out.status).toBe(200);
+    expect(out.body.task.status).toBe('review');
+    expect(out.body.task.dispatch.status).toBe('completed');
+    expect(out.body.task.evidence).toHaveLength(1);
+    ({ out, r } = res());
+    await createHubAgentCallbackHandler({ methods })(req({ token, result: 'again' }, { id }), r);
+    expect(out.status).toBe(409);
+  });
+
+  it('dispatch with webhook sends task plus callback token', async () => {
+    const { methods } = fakeStore();
+    const id = await makeTask(methods, 'openclaw');
+    const calls: Array<{ url: string; body: string }> = [];
+    const { out, r } = res();
+    await createHubDispatchAgentTaskHandler({ methods,
+      env: { OPENCLAW_WEBHOOK_URL: 'https://vps.example/hook' },
+      fetchFn: async (url, init) => { calls.push({ url, body: init.body }); return { ok: true, status: 200 }; },
+    })(req({}, { id }), r);
+    expect(out.body.dispatch.status).toBe('sent');
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0].body).callback.token).toBe(out.body.callbackToken);
+  });
+
+  it('public profile hides private and scope-none agents, exposes no rules', async () => {
+    const { methods } = fakeStore();
+    let { out, r } = res();
+    await createHubPublicAgentHandler({ methods })(req({}, { id: 'kem' }), r);
+    expect(out.status).toBe(200);
+    expect(out.body.profile.headline).toBeTruthy();
+    expect(out.body.profile.sharing).toBeUndefined();
+    ({ out, r } = res());
+    await createHubPublicAgentHandler({ methods })(req({}, { id: 'lyra' }), r);
+    expect(out.status).toBe(404);
+    const lyra = DEFAULT_AGENTS.find((a) => a.id === 'lyra')!;
+    expect(publicProfileOf({ ...lyra, profile: { ...lyra.profile!, visibility: 'public' } })).toBeUndefined();
+  });
+
+  it('invite connect creates one connection, token single use', async () => {
+    const { methods } = fakeStore();
+    let { out, r } = res();
+    await createHubAgentInviteHandler({ methods })(req({}, { id: 'lyra' }), r);
+    expect(out.status).toBe(409);
+    ({ out, r } = res());
+    await createHubAgentInviteHandler({ methods })(req({}, { id: 'kem' }), r);
+    expect(out.status).toBe(201);
+    const token = out.body.token as string;
+    ({ out, r } = res());
+    await createHubAgentConnectHandler({ methods })(
+      req({ name: 'Ted', agent: 'Teddy', note: 'work and play' }, { token }), r);
+    expect(out.status).toBe(201);
+    expect(out.body.connection.name).toBe('Ted');
+    expect(out.body.profile.connections).toBe(1);
+    ({ out, r } = res());
+    await createHubAgentConnectHandler({ methods })(req({ name: 'Ted' }, { token }), r);
+    expect(out.status).toBe(409);
+    ({ out, r } = res());
+    await createHubAgentNetworkHandler({ methods })(req(), r);
+    expect(out.body.connections).toHaveLength(1);
+    expect(out.body.ownerId).toBe('u1');
+  });
+});

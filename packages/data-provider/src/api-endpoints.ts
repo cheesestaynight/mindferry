@@ -354,6 +354,9 @@ export const hubAgentRules = (id: string) => `${BASE_URL}/api/hub/agents/${encod
 export const hubAgentTasks = () => `${BASE_URL}/api/hub/agents/tasks`;
 export const hubAgentTask = (id: string) => `${BASE_URL}/api/hub/agents/tasks/${encodeURIComponent(id)}`;
 export const hubAgentTaskReview = (id: string) => `${BASE_URL}/api/hub/agents/tasks/${encodeURIComponent(id)}/review`;
+export const hubAgentTaskDispatch = (id: string) => `${BASE_URL}/api/hub/agents/tasks/${encodeURIComponent(id)}/dispatch`;
+export const hubAgentInvite = (id: string) => `${BASE_URL}/api/hub/agents/${encodeURIComponent(id)}/invite`;
+export const hubAgentPublic = (id: string, owner?: string) => `${BASE_URL}/api/hub/agents/public/${encodeURIComponent(id)}${owner ? `?owner=${encodeURIComponent(owner)}` : ''}`;
 export const hubSyncStatus = () => `${BASE_URL}/api/hub/sync-status`;
 export const hubNotebooks = () => `${BASE_URL}/api/hub/notebooks`;
 export const hubNotebook = (topic: string) => `${BASE_URL}/api/hub/notebooks/${encodeURIComponent(topic)}`;

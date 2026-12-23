@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Input, Spinner } from '@librechat/client';
 import { dataService } from 'librechat-data-provider';
-import type { THubAgent, THubAgentTask, THubAgentTaskStatus } from 'librechat-data-provider';
+import type { THubAgent, THubAgentConnection, THubAgentTask, THubAgentTaskStatus } from 'librechat-data-provider';
 import { useHubAgentNetworkQuery, useHubAgentNetworkMutation } from '~/data-provider';
 import { useLocalize } from '~/hooks';
 
@@ -11,20 +11,129 @@ const SCOPE_KEYS: Record<THubAgent['sharing']['scope'], string> = {
   full: 'com_ui_context_hub_agents_scope_full',
   none: 'com_ui_context_hub_agents_scope_none',
 };
+const isPublic = (a: THubAgent) => a.profile?.visibility === 'public' && a.sharing.scope !== 'none';
+const copyText = async (text: string) => { try { await navigator.clipboard.writeText(text); } catch { /* clipboard unavailable */ } };
 
-function AgentCard({ agent, agents }: { agent: THubAgent; agents: THubAgent[] }) {
+function ProfileModal({ agent, ownerId, connections, onClose }: {
+  agent: THubAgent; ownerId: string; connections: THubAgentConnection[]; onClose: () => void;
+}) {
   const localize = useLocalize();
+  const [invite, setInvite] = useState('');
+  const [copied, setCopied] = useState(false);
+  const inviteMut = useHubAgentNetworkMutation(async () => {
+    const r = await dataService.createHubAgentInvite(agent.id);
+    setInvite(`${window.location.origin}/api/hub/agents/connect/${r.token}`);
+    return r;
+  });
+  const p = agent.profile;
+  const mine = connections.filter((c) => c.agentId === agent.id);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={agent.name}>
+      <div className="mf-rise bg-surface-primary w-full max-w-lg overflow-hidden rounded-[2rem] shadow-2xl">
+        <div className="p-8 pb-6" style={{ background: `linear-gradient(135deg, ${agent.color}26, transparent 70%)` }}>
+          <span className="flex items-center gap-4">
+            <span aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-3xl text-2xl font-bold text-white shadow-lg" style={{ background: agent.color }}>
+              {agent.name.slice(0, 1)}
+            </span>
+            <span>
+              <span className="text-text-primary block text-2xl font-semibold">{agent.name}</span>
+              <span className="text-text-secondary block text-sm">{p?.headline || agent.role}</span>
+              <span className="text-text-tertiary block text-xs">{agent.status} · {localize('com_ui_context_hub_agents_connections', { 0: String(mine.length) })}</span>
+            </span>
+          </span>
+          {p?.bio && <p className="text-text-secondary mt-4 text-sm leading-relaxed">{p.bio}</p>}
+          {p && p.tags.length > 0 && (
+            <span className="mt-3 flex flex-wrap gap-1.5">
+              {p.tags.map((t) => <span key={t} className="bg-surface-secondary text-text-secondary rounded-full px-2.5 py-1 text-xs">{t}</span>)}
+            </span>
+          )}
+          {p && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="bg-surface-secondary rounded-2xl p-3">
+                <span className="text-text-tertiary text-xs font-semibold uppercase tracking-wide">{localize('com_ui_context_hub_agents_work')}</span>
+                <p className="text-text-secondary mt-1 text-xs leading-relaxed">{p.work}</p>
+              </div>
+              <div className="bg-surface-secondary rounded-2xl p-3">
+                <span className="text-text-tertiary text-xs font-semibold uppercase tracking-wide">{localize('com_ui_context_hub_agents_play')}</span>
+                <p className="text-text-secondary mt-1 text-xs leading-relaxed">{p.play}</p>
+              </div>
+            </div>
+          )}
+          {mine.length > 0 && (
+            <p className="text-text-tertiary mt-3 text-xs">{mine.map((c) => c.agent ? `${c.name} (${c.agent})` : c.name).join(' · ')}</p>
+          )}
+        </div>
+        <div className="flex flex-col gap-2 p-6 pt-2">
+          {isPublic(agent) && (
+            <span className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={async () => {
+                await copyText(`${window.location.origin}/api/hub/agents/public/${agent.id}?owner=${ownerId}`);
+                setCopied(true);
+              }}>{localize('com_ui_context_hub_agents_copy_public_link')}</Button>
+              <Button size="sm" disabled={inviteMut.isLoading} onClick={() => inviteMut.mutate(undefined as never)}>
+                {localize('com_ui_context_hub_agents_create_invite')}
+              </Button>
+              {copied && <span className="text-text-tertiary self-center text-xs">{localize('com_ui_context_hub_agents_link_copied')}</span>}
+            </span>
+          )}
+          {invite && (
+            <>
+              <Input readOnly value={invite} aria-label={localize('com_ui_context_hub_agents_create_invite')}
+                onFocus={(e) => e.target.select()} />
+              <span className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={async () => { await copyText(invite); setCopied(true); }}>
+                  {localize('com_ui_context_hub_agents_copy_public_link')}
+                </Button>
+                <span className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_invite_hint')}</span>
+              </span>
+            </>
+          )}
+          <Button size="sm" variant="outline" onClick={onClose}>{localize('com_ui_context_hub_agents_close')}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AgentCard({ agent, agents, ownerId, connections }: {
+  agent: THubAgent; agents: THubAgent[]; ownerId: string; connections: THubAgentConnection[];
+}) {
+  const localize = useLocalize();
+  const [showProfile, setShowProfile] = useState(false);
   const rules = useHubAgentNetworkMutation((scope: THubAgent['sharing']['scope']) =>
     dataService.updateHubAgentRules(agent.id, { scope }));
+  const visibility = useHubAgentNetworkMutation((v: 'public' | 'private') =>
+    dataService.updateHubAgentRules(agent.id, { profile: { visibility: v } }));
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
+  const p = agent.profile;
+  const count = connections.filter((c) => c.agentId === agent.id).length;
   return (
-    <li className="mf-lift border-border-light bg-surface-secondary flex flex-col gap-1.5 rounded-3xl border p-4 shadow-sm">
-      <span className="flex items-center gap-2">
-        <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ background: agent.color }} />
-        <span className="text-text-primary text-sm font-semibold">{agent.name}</span>
-        <span className="text-text-tertiary text-xs">{agent.status}</span>
+    <li className="mf-lift border-border-light bg-surface-secondary flex flex-col gap-3 overflow-hidden rounded-[1.75rem] border p-6 shadow-md">
+      <span className="flex items-center gap-3">
+        <span aria-hidden="true" className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-md" style={{ background: agent.color }}>
+          {agent.name.slice(0, 1)}
+          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${agent.status === 'online' ? 'bg-emerald-500' : agent.status === 'idle' ? 'bg-amber-400' : 'bg-gray-400'}`} />
+        </span>
+        <span className="min-w-0">
+          <span className="text-text-primary block truncate text-base font-semibold">{agent.name}</span>
+          <span className="text-text-tertiary block truncate text-xs">{p?.headline || agent.role}</span>
+        </span>
+        <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${isPublic(agent) ? 'bg-emerald-500/15 text-emerald-600' : 'bg-surface-primary text-text-tertiary'}`}>
+          {localize(isPublic(agent) ? 'com_ui_context_hub_agents_public' : 'com_ui_context_hub_agents_private')}
+        </span>
       </span>
-      <span className="text-text-secondary text-xs">{agent.role}</span>
+      <span className="text-text-secondary text-sm leading-relaxed">{agent.role}</span>
+      {p && p.tags.length > 0 && (
+        <span className="flex flex-wrap gap-1.5">
+          {p.tags.map((t) => <span key={t} className="bg-surface-primary text-text-secondary rounded-full px-2.5 py-1 text-xs">{t}</span>)}
+        </span>
+      )}
+      {p && (
+        <span className="text-text-secondary grid gap-2 text-xs leading-relaxed sm:grid-cols-2">
+          <span><strong className="text-text-primary">{localize('com_ui_context_hub_agents_work')}:</strong> {p.work}</span>
+          <span><strong className="text-text-primary">{localize('com_ui_context_hub_agents_play')}:</strong> {p.play}</span>
+        </span>
+      )}
       <span className="text-text-tertiary text-xs">
         {localize('com_ui_context_hub_agents_sharing', {
           0: localize(SCOPE_KEYS[agent.sharing.scope]),
@@ -32,16 +141,26 @@ function AgentCard({ agent, agents }: { agent: THubAgent; agents: THubAgent[] })
           2: localize(agent.sharing.requiresReview
             ? 'com_ui_context_hub_agents_review_required'
             : 'com_ui_context_hub_agents_review_optional'),
-        })}
+        })} · {localize('com_ui_context_hub_agents_connections', { 0: String(count) })}
       </span>
-      <span className="flex gap-1" role="group" aria-label={`${agent.name} sharing scope`}>
+      <span className="mt-auto flex flex-wrap gap-1.5" role="group" aria-label={`${agent.name} sharing scope`}>
         {(Object.keys(SCOPE_KEYS) as Array<THubAgent['sharing']['scope']>).map((scope) => (
           <Button key={scope} size="sm" variant={agent.sharing.scope === scope ? 'default' : 'outline'}
             disabled={rules.isLoading} onClick={() => rules.mutate(scope)}>
             {localize(SCOPE_KEYS[scope])}
           </Button>
         ))}
+        <Button size="sm" variant="outline" disabled={visibility.isLoading}
+          onClick={() => visibility.mutate(p?.visibility === 'public' ? 'private' : 'public')}>
+          {localize(p?.visibility === 'public' ? 'com_ui_context_hub_agents_private' : 'com_ui_context_hub_agents_public')}
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setShowProfile(true)}>
+          {localize('com_ui_context_hub_agents_view_profile')}
+        </Button>
       </span>
+      {showProfile && (
+        <ProfileModal agent={agent} ownerId={ownerId} connections={connections} onClose={() => setShowProfile(false)} />
+      )}
     </li>
   );
 }
@@ -55,8 +174,9 @@ function TaskCard({ task, agents }: { task: THubAgentTask; agents: THubAgent[] }
       dataService.updateHubAgentTask(task.id, patch));
   const review = useHubAgentNetworkMutation((decision: 'approve' | 'reject') =>
     dataService.reviewHubAgentTask(task.id, decision));
+  const dispatch = useHubAgentNetworkMutation(() => dataService.dispatchHubAgentTask(task.id));
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
-  const busy = update.isLoading || review.isLoading;
+  const busy = update.isLoading || review.isLoading || dispatch.isLoading;
   return (
     <li className="border-border-light bg-surface-primary flex flex-col gap-1.5 rounded-2xl border p-3 shadow-sm">
       <span className="text-text-primary text-sm font-medium">{task.title}</span>
@@ -67,6 +187,12 @@ function TaskCard({ task, agents }: { task: THubAgentTask; agents: THubAgent[] }
       {task.handoffs.length > 0 && (
         <span className="text-text-tertiary text-xs">
           {task.handoffs.map((h) => `${nameOf(h.from)} to ${nameOf(h.to)}`).join(' · ')}
+        </span>
+      )}
+      {task.dispatch && (
+        <span className="bg-surface-secondary text-text-secondary w-fit rounded-full px-2.5 py-1 text-xs">
+          {localize('com_ui_context_hub_agents_dispatch_status', { 0: task.dispatch.status })}
+          {task.dispatch.error ? ` · ${task.dispatch.error}` : ''}
         </span>
       )}
       {task.result && <span className="text-text-secondary text-xs">{task.result}</span>}
@@ -97,6 +223,10 @@ function TaskCard({ task, agents }: { task: THubAgentTask; agents: THubAgent[] }
                 {localize('com_ui_context_hub_agents_start')}
               </Button>
             )}
+            <Button size="sm" variant="outline" disabled={busy}
+              onClick={() => dispatch.mutate(undefined as never)}>
+              {localize('com_ui_context_hub_agents_dispatch')}
+            </Button>
             <Button size="sm" disabled={busy}
               onClick={() => update.mutate({ status: 'review', result: result.trim() || undefined })}>
               {localize('com_ui_context_hub_agents_submit_review')}
@@ -141,12 +271,12 @@ export default function HubAgents() {
   if (query.isError || !query.data) {
     return <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_browse_load_error')}</p>;
   }
-  const { agents, board } = query.data;
+  const { agents, board, connections, ownerId } = query.data;
   return (
     <div className="mf-rise flex flex-col gap-4">
       <p className="text-text-secondary text-xs">{localize('com_ui_context_hub_agents_hint')}</p>
-      <ul className="mf-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {agents.map((agent) => <AgentCard key={agent.id} agent={agent} agents={agents} />)}
+      <ul className="mf-stagger grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+        {agents.map((agent) => <AgentCard key={agent.id} agent={agent} agents={agents} ownerId={ownerId} connections={connections ?? []} />)}
       </ul>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => {
         e.preventDefault();
