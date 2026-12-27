@@ -31,6 +31,10 @@ const {
   createHubPublicAgentHandler,
   createHubAgentInviteHandler,
   createHubAgentConnectHandler,
+  createHubCreateRoomHandler,
+  createHubUpdateRoomHandler,
+  createHubRoomMessageHandler,
+  createHubRoomSplitHandler,
   createHubComponentsHandler,
   createHubSampleStatusHandler,
   createHubAddSampleNotesHandler,
@@ -258,6 +262,10 @@ router.patch('/agents/tasks/:id', requireJwtAuth, configMiddleware, contextHubBr
 router.post('/agents/tasks/:id/review', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubReviewAgentTaskHandler({ methods: db }));
 router.post('/agents/tasks/:id/dispatch', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubDispatchAgentTaskHandler({ methods: db }));
 router.get('/agents/dispatch/queue', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubDispatchQueueHandler({ methods: db }));
+router.post('/agents/rooms', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubCreateRoomHandler({ methods: db }));
+router.patch('/agents/rooms/:id', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubUpdateRoomHandler({ methods: db }));
+router.post('/agents/rooms/:id/messages', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubRoomMessageHandler({ methods: db }));
+router.post('/agents/rooms/:id/split', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubRoomSplitHandler({ methods: db }));
 router.post('/agents/:id/invite', requireJwtAuth, configMiddleware, contextHubBrowseLimiter, createHubAgentInviteHandler({ methods: db }));
 /** Public agent profile, invite connect and dispatch callback: no JWT.
  *  Profile exposes public fields only; connect and callback are gated by

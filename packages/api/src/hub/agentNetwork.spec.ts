@@ -235,3 +235,143 @@ describe('dispatch, public profiles, invite connect', () => {
     expect(out.body.ownerId).toBe('u1');
   });
 });
+
+import {
+  applyRoomMessage, createHubCreateRoomHandler, createHubRoomMessageHandler,
+  createHubRoomSplitHandler, createHubUpdateRoomHandler, estimateTokens, parseMentions,
+} from './agentNetwork';
+import type { AgentRoom } from './agentNetwork';
+
+describe('rooms: lead, mentions, budget, rounds', () => {
+  function fakeStore() {
+    const notes: Array<{ id: string; title: string; text: string; source?: string; category?: string }> = [];
+    let seq = 0;
+    const methods = {
+      listHubNotes: async () => notes,
+      appendHubNote: async (_u: string, n: { title: string; text: string; source?: string; category?: string }) => {
+        const note = { ...n, id: `n${++seq}` }; notes.push(note); return note;
+      },
+      updateHubNote: async (_u: string, id: string, patch: { title?: string; text?: string }) => {
+        const note = notes.find((n) => n.id === id); if (!note) return null;
+        Object.assign(note, patch); return note;
+      },
+    };
+    return { notes, methods: methods as never };
+  }
+  const req = (body: unknown = {}, params: Record<string, string> = {}) =>
+    ({ user: { id: 'u1' }, config: { contextHub: { enabled: true } }, body, params, query: {}, headers: {} } as never);
+  function res() {
+    const out: { status: number; body: any } = { status: 0, body: undefined };
+    const r = { status: (s: number) => { out.status = s; return r; }, json: (b: unknown) => { out.body = b; return r; } };
+    return { out, r: r as never };
+  }
+  async function makeRoom(methods: never, patch: Record<string, unknown> = {}) {
+    const { out, r } = res();
+    await createHubCreateRoomHandler({ methods })(req({
+      name: 'MindFerry ship room', project: 'MindFerry', leadAgentId: 'kem',
+      members: ['lyra', 'mimi', 'hermes'], tokenBudget: 100000, maxRounds: 2,
+      sharedMemory: { title: 'Project memory', ref: '[[Map Boetha]]' },
+      schedule: { cadence: 'daily 09:00' }, ...patch,
+    }), r);
+    expect(out.status).toBe(201);
+    return out.body.room as AgentRoom;
+  }
+
+  it('creates a room with lead, deduped migrated members, memory and schedule', async () => {
+    const { methods } = fakeStore();
+    const room = await makeRoom(methods);
+    expect(room.members).toEqual(['kem', 'lyra', 'mimi']);
+    expect(room.leadAgentId).toBe('kem');
+    expect(room.sharedMemory?.ref).toBe('[[Map Boetha]]');
+    expect(room.schedule?.cadence).toBe('daily 09:00');
+    expect(room.budgetState).toBe('ok'); expect(room.round).toBe(1);
+    const { out, r } = res();
+    await createHubAgentNetworkHandler({ methods })(req(), r);
+    expect(out.body.rooms).toHaveLength(1);
+    expect(out.body.agents[0].skills).toContain('delegation');
+  });
+
+  it('mentions parse @id, @name and @all, members only', () => {
+    const room = { members: ['kem', 'lyra', 'mimi'] };
+    expect(parseMentions('@lyra please, cc @Mimi and @openclaw', room, DEFAULT_AGENTS)).toEqual(['lyra', 'mimi']);
+    expect(parseMentions('@all standup', room, DEFAULT_AGENTS)).toEqual(['kem', 'lyra', 'mimi']);
+    expect(estimateTokens('12345678')).toBe(2);
+  });
+
+  it('lead split creates parent plus subtasks on the board with estimates', async () => {
+    const { methods } = fakeStore();
+    const room = await makeRoom(methods);
+    const { out, r } = res();
+    await createHubRoomSplitHandler({ methods })(req({ title: 'Ship rooms', detail: 'v1' }, { id: room.id }), r);
+    expect(out.status).toBe(201);
+    expect(out.body.task.assignee).toBe('kem');
+    expect(out.body.subtasks.map((t: AgentTask) => t.assignee)).toEqual(['lyra', 'mimi']);
+    expect(out.body.subtasks[0].parentId).toBe(out.body.task.id);
+    expect(out.body.subtasks[0].roomId).toBe(room.id);
+    expect(out.body.estimateTokens).toBeGreaterThan(1000);
+    expect(out.body.room.messages[0].mentions).toEqual(['lyra', 'mimi']);
+    const net = res();
+    await createHubAgentNetworkHandler({ methods })(req(), net.r);
+    expect(net.out.body.tasks).toHaveLength(3);
+    expect(net.out.body.board.todo).toHaveLength(2);
+  });
+
+  it('budget: split estimate past budget stops and asks, approve then split works once', async () => {
+    const { methods } = fakeStore();
+    const room = await makeRoom(methods, { tokenBudget: 100 });
+    let { out, r } = res();
+    await createHubRoomSplitHandler({ methods })(req({ title: 'Big job' }, { id: room.id }), r);
+    expect(out.status).toBe(409);
+    expect(out.body.error.code).toBe('budget_ask');
+    expect(out.body.room.budgetState).toBe('ask');
+    expect(out.body.room.estimatedTokens).toBe(0);
+    ({ out, r } = res());
+    await createHubRoomMessageHandler({ methods })(req({ from: 'vincent', text: 'go' }, { id: room.id }), r);
+    expect(out.status).toBe(409);
+    ({ out, r } = res());
+    await createHubUpdateRoomHandler({ methods })(req({ approveBudget: true }, { id: room.id }), r);
+    expect(out.body.room.budgetState).toBe('ok');
+    expect(out.body.room.tokenBudget).toBeGreaterThan(1000);
+    ({ out, r } = res());
+    await createHubRoomSplitHandler({ methods })(req({ title: 'Big job' }, { id: room.id }), r);
+    expect(out.status).toBe(201);
+    expect(out.body.room.estimatedTokens).toBe(out.body.estimateTokens);
+  });
+
+  it('rounds: every member speaking ends a round, max rounds stops for review, resume reopens', async () => {
+    const { methods } = fakeStore();
+    const room = await makeRoom(methods, { maxRounds: 1 });
+    for (const from of ['kem', 'lyra']) {
+      const { out, r } = res();
+      await createHubRoomMessageHandler({ methods })(req({ from, text: `@all update from ${from}` }, { id: room.id }), r);
+      expect(out.status).toBe(201);
+      expect(out.body.room.round).toBe(1);
+    }
+    let { out, r } = res();
+    await createHubRoomMessageHandler({ methods })(req({ from: 'mimi', text: 'done my part' }, { id: room.id }), r);
+    expect(out.body.room.round).toBe(2);
+    expect(out.body.room.roundState).toBe('stopped_review');
+    ({ out, r } = res());
+    await createHubRoomMessageHandler({ methods })(req({ from: 'kem', text: 'more' }, { id: room.id }), r);
+    expect(out.status).toBe(409);
+    expect(out.body.error.code).toBe('room_stopped');
+    ({ out, r } = res());
+    await createHubUpdateRoomHandler({ methods })(req({ resume: true, addTodo: 'Ship it' }, { id: room.id }), r);
+    expect(out.body.room.roundState).toBe('open');
+    expect(out.body.room.round).toBe(1);
+    expect(out.body.room.todos).toHaveLength(1);
+    const todoId = out.body.room.todos[0].id;
+    ({ out, r } = res());
+    await createHubUpdateRoomHandler({ methods })(req({ toggleTodo: todoId }, { id: room.id }), r);
+    expect(out.body.room.todos[0].done).toBe(true);
+  });
+
+  it('pure message gate throws when halted; non-member sender rejected', async () => {
+    const { methods } = fakeStore();
+    const room = await makeRoom(methods);
+    expect(() => applyRoomMessage({ ...room, budgetState: 'ask' }, { from: 'kem', text: 'hi' }, DEFAULT_AGENTS)).toThrow('budget_ask');
+    const { out, r } = res();
+    await createHubRoomMessageHandler({ methods })(req({ from: 'openclaw', text: 'hi' }, { id: room.id }), r);
+    expect(out.status).toBe(403);
+  });
+});
