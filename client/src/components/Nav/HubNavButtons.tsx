@@ -17,7 +17,7 @@ const ENTRIES = [
   },
 ] as const;
 
-/** Single sidebar entry: full-screen Second Brain (Agent Network lives inside it). Orbit icon, distinct from Memory. */
+/** Single sidebar entry, same pattern as LibraryButton: Second Brain workspace beside the rail (Agent Network lives inside it). Orbit icon, distinct from Memory. */
 export default function HubNavButtons({ side = 'right', onNavigate, layout = 'icon' }: LibraryButtonProps) {
   const localize = useLocalize();
   const { pathname, search } = useLocation();

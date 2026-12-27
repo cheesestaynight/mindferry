@@ -12,18 +12,19 @@ const task = (patch: Partial<AgentTask> = {}): AgentTask => ({
 });
 
 describe('agent network defaults', () => {
-  it('seeds Kem, Lyra, Hermes and OpenClaw with own identities and rules', () => {
-    expect(DEFAULT_AGENTS.map((a) => a.id)).toEqual(['kem', 'lyra', 'hermes', 'openclaw']);
+  it('seeds Kem, Lyra, Mimi and OpenClaw with own identities and rules', () => {
+    expect(DEFAULT_AGENTS.map((a) => a.id)).toEqual(['kem', 'lyra', 'mimi', 'openclaw']);
     for (const a of DEFAULT_AGENTS) {
       expect(a.name).toBeTruthy(); expect(a.role).toBeTruthy();
       expect(a.sharing.requiresReview).toBe(true);
     }
   });
   it('sharing: scope none shares nothing, canRead gates the rest', () => {
-    const [kem, , hermes, , lyra] = DEFAULT_AGENTS;
-    expect(canShareWith(lyra, kem)).toBe(false);
-    expect(canShareWith(kem, hermes)).toBe(true);
-    expect(canShareWith(hermes, lyra)).toBe(false);
+    const [kem, lyra, mimi] = DEFAULT_AGENTS;
+    expect(DEFAULT_AGENTS[2]).toMatchObject({ name: 'Mimi', provider: 'Hermes Agent' });
+    expect(canShareWith(kem, mimi)).toBe(true);
+    expect(canShareWith(mimi, lyra)).toBe(true);
+    expect(canShareWith({ ...mimi, sharing: { ...mimi.sharing, scope: 'none' as const } }, lyra)).toBe(false);
     expect(canShareWith(kem, kem)).toBe(true);
   });
 });
@@ -84,7 +85,8 @@ describe('handlers over hub notes', () => {
     ({ out, r } = res());
     await createHubUpdateAgentTaskHandler({ methods })(
       req({ assignee: 'hermes', status: 'review', result: 'ran on VPS', evidence: { label: 'log', detail: 'exit 0' } }, { id }), r);
-    expect((out.body as { task: AgentTask }).task.handoffs).toHaveLength(1);
+    expect((out.body as { task: AgentTask }).task.assignee).toBe('mimi');
+    expect((out.body as { task: AgentTask }).task.handoffs).toEqual([expect.objectContaining({ to: 'mimi' })]);
     ({ out, r } = res());
     await createHubAgentNetworkHandler({ methods })(req(), r);
     const net = out.body as { agents: unknown[]; reviewQueue: AgentTask[] };
@@ -138,14 +140,15 @@ describe('dispatch, public profiles, invite connect', () => {
     const r = { status: (s: number) => { out.status = s; return r; }, json: (b: unknown) => { out.body = b; return r; } };
     return { out, r: r as never };
   }
-  async function makeTask(methods: never, assignee = 'hermes') {
+  async function makeTask(methods: never, assignee = 'mimi') {
     const { out, r } = res();
     await createHubCreateAgentTaskHandler({ methods })(req({ title: 'Run backup', assignee }), r);
     return out.body.task.id as string;
   }
 
   it('webhook env mapping', () => {
-    expect(webhookUrlFor('hermes', { HERMES_WEBHOOK_URL: 'https://x/h' })).toBe('https://x/h');
+    expect(webhookUrlFor('mimi', { HERMES_WEBHOOK_URL: 'https://x/h' })).toBe('https://x/h');
+    expect(webhookUrlFor('hermes', { MIMI_WEBHOOK_URL: 'https://x/m' })).toBe('https://x/m');
     expect(webhookUrlFor('openclaw', {})).toBeUndefined();
     expect(webhookUrlFor('kem', { AGENT_WEBHOOK_KEM_URL: 'ftp://x' })).toBeUndefined();
   });
@@ -201,17 +204,18 @@ describe('dispatch, public profiles, invite connect', () => {
     expect(out.body.profile.headline).toBeTruthy();
     expect(out.body.profile.sharing).toBeUndefined();
     ({ out, r } = res());
-    await createHubPublicAgentHandler({ methods })(req({}, { id: 'lyra' }), r);
-    expect(out.status).toBe(404);
+    await createHubPublicAgentHandler({ methods })(req({}, { id: 'hermes' }), r);
+    expect(out.status).toBe(200);
+    expect(out.body.profile).toMatchObject({ id: 'mimi', name: 'Mimi', provider: 'Hermes Agent' });
     const lyra = DEFAULT_AGENTS.find((a) => a.id === 'lyra')!;
-    expect(publicProfileOf({ ...lyra, profile: { ...lyra.profile!, visibility: 'public' } })).toBeUndefined();
+    expect(publicProfileOf({ ...lyra, sharing: { ...lyra.sharing, scope: 'none' } })).toBeUndefined();
   });
 
   it('invite connect creates one connection, token single use', async () => {
     const { methods } = fakeStore();
     let { out, r } = res();
-    await createHubAgentInviteHandler({ methods })(req({}, { id: 'lyra' }), r);
-    expect(out.status).toBe(409);
+    await createHubAgentInviteHandler({ methods })(req({}, { id: 'nobody' }), r);
+    expect(out.status).toBe(404);
     ({ out, r } = res());
     await createHubAgentInviteHandler({ methods })(req({}, { id: 'kem' }), r);
     expect(out.status).toBe(201);

@@ -149,6 +149,7 @@ function ExpandedPanel({
   const isInsightsRoute = location.pathname.startsWith('/insights');
   const isBridgeRoute = location.pathname.startsWith('/bridge');
   const isLibraryRoute = location.pathname.startsWith('/library');
+  const isSecondBrainRoute = location.pathname.startsWith('/second-brain');
 
   const toggleLabel = expanded ? 'com_nav_close_sidebar' : 'com_nav_open_sidebar';
   const toggleClick = expanded ? onCollapse : onExpand;
@@ -193,6 +194,7 @@ function ExpandedPanel({
                 : !isInsightsRoute &&
                   !isBridgeRoute &&
                   !isLibraryRoute &&
+                  !isSecondBrainRoute &&
                   link.id === effectiveActive
             }
             expanded={expanded ?? true}
