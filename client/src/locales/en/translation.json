@@ -4322,5 +4322,7 @@
   "com_ui_context_hub_dash_term_you": "what do my notes say, and where do they disagree?",
   "com_ui_context_hub_dash_term_mf": "index first, then {{0}} wiki pages, {{1}} citations. Good answers are filed back.",
   "com_ui_context_hub_dash_term_cron": "lint done, {{0}} issues, {{1}} contested waiting for you.",
-  "com_ui_context_hub_dash_needs_review": "{{0}} needs your review"
+  "com_ui_context_hub_dash_needs_review": "{{0}} needs your review",
+  "com_nav_second_brain": "Second Brain",
+  "com_nav_agent_network": "Agent Network"
 }
