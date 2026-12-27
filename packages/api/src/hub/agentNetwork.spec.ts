@@ -12,8 +12,8 @@ const task = (patch: Partial<AgentTask> = {}): AgentTask => ({
 });
 
 describe('agent network defaults', () => {
-  it('seeds Kem, Duet, Hermes, OpenClaw and Lyra with own identities and rules', () => {
-    expect(DEFAULT_AGENTS.map((a) => a.id)).toEqual(['kem', 'duet', 'hermes', 'openclaw', 'lyra']);
+  it('seeds Kem, Lyra, Hermes and OpenClaw with own identities and rules', () => {
+    expect(DEFAULT_AGENTS.map((a) => a.id)).toEqual(['kem', 'lyra', 'hermes', 'openclaw']);
     for (const a of DEFAULT_AGENTS) {
       expect(a.name).toBeTruthy(); expect(a.role).toBeTruthy();
       expect(a.sharing.requiresReview).toBe(true);
@@ -88,7 +88,7 @@ describe('handlers over hub notes', () => {
     ({ out, r } = res());
     await createHubAgentNetworkHandler({ methods })(req(), r);
     const net = out.body as { agents: unknown[]; reviewQueue: AgentTask[] };
-    expect(net.agents).toHaveLength(5); expect(net.reviewQueue).toHaveLength(1);
+    expect(net.agents).toHaveLength(4); expect(net.reviewQueue).toHaveLength(1);
     ({ out, r } = res());
     await createHubReviewAgentTaskHandler({ methods })(req({ decision: 'approve' }, { id }), r);
     expect((out.body as { task: AgentTask }).task.status).toBe('done');

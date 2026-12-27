@@ -37,7 +37,7 @@ function ProfileModal({ agent, ownerId, connections, onClose }: {
               {agent.name.slice(0, 1)}
             </span>
             <span>
-              <span className="mf-agent-name block">{agent.name}</span>
+              <span className="mf-agent-name block">{agent.name}</span>{agent.provider && <span className="text-text-tertiary block text-xs">{agent.provider}{agent.connector ? ` · ${agent.connector.type}` : ''}</span>}
               <span className="text-text-secondary block text-sm">{p?.headline || agent.role}</span>
               <span className="mf-mono text-text-tertiary block">{agent.id} · {agent.status} · {localize('com_ui_context_hub_agents_connections', { 0: String(mine.length) })}</span>
             </span>
@@ -122,7 +122,7 @@ function AgentCard({ agent, agents, tasks, ownerId, connections }: {
           <span className={`${agent.status === 'online' ? 'mf-status-dot ' : ''}absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${agent.status === 'online' ? 'bg-emerald-500' : agent.status === 'idle' ? 'bg-amber-400' : 'bg-gray-400'}`} />
         </span>
         <span className="min-w-0">
-          <span className="mf-agent-name block truncate">{agent.name}</span>
+          <span className="mf-agent-name block truncate">{agent.name}</span>{agent.provider && <span className="text-text-tertiary block truncate text-xs">{agent.provider}{agent.connector ? ` · ${agent.connector.type}` : ''}</span>}
           <span className="mf-mono text-text-tertiary block">{agent.id} · {agent.status}</span>
           <span className="text-text-tertiary block truncate text-xs">{p?.headline || agent.role}</span>
         </span>
@@ -329,6 +329,9 @@ export default function HubAgents() {
   const [assignee, setAssignee] = useState('kem');
   const create = useHubAgentNetworkMutation((vars: { title: string; assignee: string }) =>
     dataService.createHubAgentTask({ ...vars, createdBy: 'vincent' }));
+  const [newAgent, setNewAgent] = useState({ name: '', provider: '', connectorType: 'manual', endpoint: '', scope: 'project-updates', requiresReview: true });
+  const addAgent = useHubAgentNetworkMutation((vars: typeof newAgent) =>
+    dataService.addHubAgent({ id: vars.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name: vars.name, provider: vars.provider, connectorType: vars.connectorType, endpoint: vars.endpoint, scope: vars.scope, canRead: ['kem'], requiresReview: vars.requiresReview }));
   const [lastDecision, setLastDecision] = useState<{ task: THubAgentTask; decision: 'approve' | 'reject' } | null>(null);
   const undo = useHubAgentNetworkMutation((taskId: string) =>
     dataService.updateHubAgentTask(taskId, { status: 'review' }));
@@ -372,6 +375,21 @@ export default function HubAgents() {
       <ul className="mf-stagger grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {agents.map((agent) => <AgentCard key={agent.id} agent={agent} agents={agents} tasks={tasks} ownerId={ownerId} connections={connections ?? []} />)}
       </ul>
+      <form className="mf-agent-card flex flex-wrap items-center gap-2 p-4" onSubmit={(e) => { e.preventDefault(); if (!newAgent.name.trim()) return; addAgent.mutate(newAgent); setNewAgent({ name: '', provider: '', connectorType: 'manual', endpoint: '', scope: 'project-updates', requiresReview: true }); }}>
+        <strong className="text-text-primary text-sm">Add your agent</strong>
+        <Input value={newAgent.name} onChange={(e) => setNewAgent({ ...newAgent, name: e.target.value })} placeholder="Agent name" aria-label="Agent name" className="min-w-36 flex-1" />
+        <Input value={newAgent.provider} onChange={(e) => setNewAgent({ ...newAgent, provider: e.target.value })} placeholder="Provider / network" aria-label="Provider or network" className="min-w-36 flex-1" />
+        <select aria-label="Connector type" value={newAgent.connectorType} onChange={(e) => setNewAgent({ ...newAgent, connectorType: e.target.value })} className="border-border-light bg-surface-secondary text-text-primary rounded-full border px-3 py-1.5 text-sm">
+          <option value="manual">Manual</option><option value="webhook">Webhook</option><option value="mcp">MCP</option><option value="api">API</option>
+        </select>
+        <Input value={newAgent.endpoint} onChange={(e) => setNewAgent({ ...newAgent, endpoint: e.target.value })} placeholder="Endpoint (no credentials)" aria-label="Endpoint, no credentials" className="min-w-44 flex-1" />
+        <select aria-label="Sharing scope" value={newAgent.scope} onChange={(e) => setNewAgent({ ...newAgent, scope: e.target.value })} className="border-border-light bg-surface-secondary text-text-primary rounded-full border px-3 py-1.5 text-sm">
+          <option value="project-updates">Project updates</option><option value="full">Full context</option><option value="none">Share nothing</option>
+        </select>
+        <label className="text-text-secondary flex items-center gap-1 text-xs"><input type="checkbox" checked={newAgent.requiresReview} onChange={(e) => setNewAgent({ ...newAgent, requiresReview: e.target.checked })} /> Requires review</label>
+        <Button type="submit" size="sm" disabled={addAgent.isLoading || !newAgent.name.trim()}>Add agent</Button>
+        <span className="text-text-tertiary w-full text-xs">Anyone can add their own agent here. Connector endpoint is a placeholder only; never paste credentials. Sharing starts with Kem able to read; adjust scope on the card.</span>
+      </form>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim()) return;

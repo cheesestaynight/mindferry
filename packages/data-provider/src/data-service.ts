@@ -1599,7 +1599,7 @@ export function askHubNotebook(topic: string, question: string): Promise<t.THubN
 export function getHubAgentNetwork(): Promise<t.THubAgentNetworkResponse> {
   return request.get(endpoints.hubAgents());
 }
-export function addHubAgent(agent: { id: string; name: string; role?: string }): Promise<{ agent: t.THubAgent }> {
+export function addHubAgent(agent: { id: string; name: string; role?: string; provider?: string; connectorType?: string; endpoint?: string; scope?: string; canRead?: string[]; requiresReview?: boolean }): Promise<{ agent: t.THubAgent }> {
   return request.post(endpoints.hubAgents(), agent);
 }
 export function updateHubAgentRules(id: string, rules: Partial<t.THubAgent['sharing']> & { status?: t.THubAgent['status']; profile?: Partial<t.THubAgentProfile> }): Promise<{ agent: t.THubAgent }> {

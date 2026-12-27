@@ -24,7 +24,6 @@ import { MyFilesModal } from '~/components/Chat/Input/Files/MyFilesModal';
 import useUnifiedSidebarLinks from '~/hooks/Nav/useUnifiedSidebarLinks';
 import useSidebarToggle from '~/hooks/Nav/useSidebarToggle';
 import LibraryButton from '~/components/Nav/LibraryButton';
-import UpgradeButton from '~/components/Nav/UpgradeButton';
 import HubNavButtons from '~/components/Nav/HubNavButtons';
 import useSidebarState from '~/hooks/Nav/useSidebarState';
 import BridgeButton from '~/components/Nav/BridgeButton';
@@ -291,7 +290,6 @@ function UnifiedSidebar({
             <AgentMarketplaceButton layout="row" onNavigate={handleCollapse} />
             <LibraryButton layout="row" onNavigate={handleCollapse} />
             <HubNavButtons layout="row" onNavigate={handleCollapse} />
-            <UpgradeButton layout="row" />
             <BridgeButton layout="row" onNavigate={handleCollapse} />
           </div>
           <nav
