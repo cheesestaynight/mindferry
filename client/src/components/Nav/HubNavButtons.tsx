@@ -1,4 +1,4 @@
-import { Brain, Network } from 'lucide-react';
+import { Orbit } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button, TooltipAnchor } from '@librechat/client';
 import type { LibraryButtonProps } from '~/components/Nav/LibraryButton';
@@ -11,22 +11,13 @@ const ENTRIES = [
     to: '/second-brain',
     labelKey: 'com_nav_second_brain',
     testId: 'nav-second-brain-button',
-    Icon: Brain,
+    Icon: Orbit,
     isActive: (pathname: string, search: string) =>
-      pathname.startsWith('/second-brain') && !search.includes('tab=agents'),
-  },
-  {
-    id: 'agent-network',
-    to: '/second-brain?tab=agents',
-    labelKey: 'com_nav_agent_network',
-    testId: 'nav-agent-network-button',
-    Icon: Network,
-    isActive: (pathname: string, search: string) =>
-      pathname.startsWith('/second-brain') && search.includes('tab=agents'),
+      pathname.startsWith('/second-brain'),
   },
 ] as const;
 
-/** Clear sidebar entries for Second Brain and Agent Network (hub tabs). */
+/** Single sidebar entry: full-screen Second Brain (Agent Network lives inside it). Orbit icon, distinct from Memory. */
 export default function HubNavButtons({ side = 'right', onNavigate, layout = 'icon' }: LibraryButtonProps) {
   const localize = useLocalize();
   const { pathname, search } = useLocation();

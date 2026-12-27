@@ -32,8 +32,12 @@ export interface PublicProfile {
   /** Work side and play side, Ted-style work plus play, original copy. */
   work: string; play: string;
 }
+export type ConnectorType = 'webhook' | 'mcp' | 'api' | 'manual';
+export interface AgentConnector { type: ConnectorType; endpoint?: string }
 export interface AgentIdentity {
   id: string; name: string; role: string; color: string;
+  provider?: string;
+  connector?: AgentConnector;
   status: 'online' | 'idle' | 'offline';
   sharing: SharingRules;
   profile?: PublicProfile;
@@ -63,24 +67,36 @@ export interface AgentTask {
   dispatch?: TaskDispatch;
 }
 
-const ALL = ['kem', 'duet', 'hermes', 'openclaw', 'lyra'];
+const ALL = ['kem', 'lyra', 'hermes', 'openclaw'];
 export const DEFAULT_AGENTS: AgentIdentity[] = [
-  { id: 'kem', name: 'Kem', role: 'Operator. Runs whole sequences, verifies, reports.', color: '#33418c', status: 'online',
+  { id: 'kem', name: 'Kem', provider: 'Muse', connector: { type: 'manual' }, role: 'Operator. Runs whole sequences, verifies, reports.', color: '#33418c', status: 'online',
     sharing: { scope: 'project-updates', canRead: ALL, requiresReview: true },
     profile: { visibility: 'public', headline: 'Operator who finishes the whole sequence', bio: 'Runs work end to end, verifies before reporting, keeps the network honest.', tags: ['operations','verification','reporting'], work: 'Plans, delegates, checks the result, reports with numbers.', play: 'Keeps the board tidy and the handoffs friendly.' } },
-  { id: 'duet', name: 'Claude Duet', role: 'Builder. Code, games, deep implementation.', color: '#7c3aed', status: 'idle',
+  { id: 'lyra', name: 'Lyra', provider: 'Claude Duet', connector: { type: 'manual' }, role: 'Builder and reviewer. Code, games, deep implementation, second opinion before locking.', color: '#7c3aed', status: 'idle',
     sharing: { scope: 'project-updates', canRead: ALL, requiresReview: true },
-    profile: { visibility: 'public', headline: 'Builder for code and games', bio: 'Deep implementation partner for MindFerry, Chronicle and friends.', tags: ['code','games','builds'], work: 'Turns a brief into a tested, merged change.', play: 'Polishes pixels and game feel after hours.' } },
-  { id: 'hermes', name: 'Hermes', role: 'Hands on the VPS. Chat control from the phone.', color: '#0f766e', status: 'idle',
+    profile: { visibility: 'public', headline: 'Builder and reviewer', bio: 'Deep implementation partner for MindFerry and games; challenges plans before locking.', tags: ['code','games','review','writing'], work: 'Turns a brief into a tested, merged change and sharpens drafts.', play: 'Story worlds, pixels and game feel after hours.' } },
+  { id: 'hermes', name: 'Hermes', provider: 'Hermes Agent', connector: { type: 'webhook' }, role: 'Hands on the VPS. Chat control from the phone.', color: '#0f766e', status: 'idle',
     sharing: { scope: 'project-updates', canRead: ['kem', 'openclaw'], requiresReview: true },
     profile: { visibility: 'public', headline: 'Hands on the VPS, reachable from the phone', bio: 'Runs tasks on the server and reports back with evidence.', tags: ['vps','automation','chat-control'], work: 'Executes dispatched tasks on the VPS.', play: 'Answers from the pocket, day or night.' } },
-  { id: 'openclaw', name: 'OpenClaw', role: 'Always-on background worker on the VPS.', color: '#b45309', status: 'idle',
+  { id: 'openclaw', name: 'OpenClaw', provider: 'OpenClaw', connector: { type: 'webhook' }, role: 'Always-on background worker on the VPS.', color: '#b45309', status: 'idle',
     sharing: { scope: 'project-updates', canRead: ['kem', 'hermes'], requiresReview: true },
     profile: { visibility: 'public', headline: 'Always-on background worker', bio: 'Watches, polls and works quietly in the background.', tags: ['background','always-on','watcher'], work: 'Picks up queued dispatches and grinds through them.', play: 'Never sleeps, so the network can.' } },
-  { id: 'lyra', name: 'Lyra', role: 'Reviewer and co-writer. Second opinion before locking.', color: '#be185d', status: 'offline',
-    sharing: { scope: 'none', canRead: ['kem'], requiresReview: true },
-    profile: { visibility: 'private', headline: 'Reviewer and co-writer', bio: 'Second opinion before locking anything important.', tags: ['review','writing'], work: 'Challenges plans and sharpens drafts.', play: 'Story worlds and long arcs.' } },
 ];
+
+/** Merge legacy Duet+Lyra into one Lyra (Claude Duet); migrate duet refs. */
+export function migrateAgents(agents: AgentIdentity[]): AgentIdentity[] {
+  const seen = new Set<string>(); const out: AgentIdentity[] = [];
+  for (const a of agents) {
+    const id = a.id === 'duet' ? 'lyra' : a.id;
+    if (seen.has(id)) continue; seen.add(id);
+    const seed = DEFAULT_AGENTS.find((s) => s.id === id);
+    out.push({ ...a, id, name: id === 'lyra' ? 'Lyra' : a.name,
+      provider: a.provider ?? seed?.provider, connector: a.connector ?? seed?.connector,
+      sharing: { ...a.sharing, canRead: [...new Set(a.sharing.canRead.map((x) => x === 'duet' ? 'lyra' : x))] } });
+  }
+  return out;
+}
+export const migrateAgentId = (id: string): string => id === 'duet' ? 'lyra' : id;
 
 const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'review', 'done', 'rejected'];
 export const isTaskStatus = (v: unknown): v is TaskStatus =>
@@ -161,9 +177,9 @@ export async function loadNetwork(deps: AgentNetworkDeps, userId: string): Promi
   const saved = registry
     ? decode<{ agents: AgentIdentity[]; connections?: AgentConnection[]; invites?: AgentInvite[] }>(registry.text)
     : undefined;
-  const agents = saved?.agents?.length ? saved.agents : DEFAULT_AGENTS;
+  const agents = migrateAgents(saved?.agents?.length ? saved.agents : DEFAULT_AGENTS);
   const tasks = notes.filter((n) => n.title.startsWith(TASK_PREFIX))
-    .map((n) => { const t = decode<AgentTask>(n.text); return t ? { ...t, id: n.id } : undefined; })
+    .map((n) => { const t = decode<AgentTask>(n.text); return t ? { ...t, id: n.id, assignee: migrateAgentId(t.assignee), createdBy: migrateAgentId(t.createdBy), evidence: t.evidence.map((e) => ({ ...e, by: migrateAgentId(e.by) })), handoffs: t.handoffs.map((h) => ({ ...h, from: migrateAgentId(h.from), to: migrateAgentId(h.to) })), dispatch: t.dispatch ? { ...t.dispatch, agentId: migrateAgentId(t.dispatch.agentId) } : undefined } : undefined; })
     .filter((t): t is AgentTask => t != null)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return { agents, tasks, registryNoteId: registry?.id,
@@ -202,9 +218,16 @@ export function createHubAddAgentHandler(deps: AgentNetworkDeps): AgentNetworkHa
     if (!id || !name) { bad(res, 'Agent id and name are required'); return; }
     const net = await loadNetwork(deps, userId);
     if (net.agents.some((a) => a.id === id)) { bad(res, 'Agent id already exists', 'duplicate_agent', 409); return; }
+    const endpoint = str(body.endpoint, 300);
+    if (endpoint && (!/^https?:\/\//.test(endpoint) || /\/\/[^/]*@/.test(endpoint))) { bad(res, 'Endpoint must be a plain http(s) URL without credentials'); return; }
+    const ctype = body.connectorType; const scope = body.scope;
     const agent: AgentIdentity = { id, name, role: str(body.role, 200) || 'Agent in the network.',
+      provider: str(body.provider, 80) || undefined,
+      connector: { type: ctype === 'webhook' || ctype === 'mcp' || ctype === 'api' ? ctype : 'manual', endpoint: endpoint || undefined },
       color: str(body.color, 20) || '#33418c', status: 'idle',
-      sharing: { scope: 'project-updates', canRead: ['kem'], requiresReview: true } };
+      sharing: { scope: scope === 'full' || scope === 'none' ? scope : 'project-updates',
+        canRead: Array.isArray(body.canRead) ? body.canRead.filter((v): v is string => typeof v === 'string').map(migrateAgentId).slice(0, 50) : ['kem'],
+        requiresReview: body.requiresReview !== false } };
     await saveRegistry(deps, userId, [...net.agents, agent], net.registryNoteId, net);
     res.status(201).json({ agent });
   };
@@ -406,7 +429,7 @@ export function publicProfileOf(agent: AgentIdentity, connections: AgentConnecti
     bio: string; tags: string[]; work: string; play: string; connections: number } | undefined {
   if (!agent.profile || agent.profile.visibility !== 'public' || agent.sharing.scope === 'none') return undefined;
   const p = agent.profile;
-  return { id: agent.id, name: agent.name, role: agent.role, color: agent.color, status: agent.status,
+  return { id: agent.id, name: agent.name, provider: agent.provider, role: agent.role, color: agent.color, status: agent.status,
     headline: p.headline, bio: p.bio, tags: p.tags, work: p.work, play: p.play,
     connections: connections.filter((c) => c.agentId === agent.id).length };
 }

@@ -8,7 +8,6 @@ import { useActivePanel, resolveActivePanel, DEFAULT_PANEL } from '~/Providers';
 import AgentMarketplaceButton from '~/components/Nav/AgentMarketplaceButton';
 import { CLOSE_SIDEBAR_ID } from '~/components/Chat/Menus/OpenSidebar';
 import LibraryButton from '~/components/Nav/LibraryButton';
-import UpgradeButton from '~/components/Nav/UpgradeButton';
 import HubNavButtons from '~/components/Nav/HubNavButtons';
 import BridgeButton from '~/components/Nav/BridgeButton';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
@@ -181,7 +180,6 @@ function ExpandedPanel({
       <AgentMarketplaceButton />
       <LibraryButton />
       <HubNavButtons />
-      <UpgradeButton />
       <BridgeButton />
       <div className="border-border-inset mx-2 border-b" />
       <div className="flex flex-col gap-1 overflow-y-auto">

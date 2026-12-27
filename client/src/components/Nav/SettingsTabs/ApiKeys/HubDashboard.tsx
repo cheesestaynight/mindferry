@@ -89,7 +89,7 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
           </button>
         </div>
         {s.hubs.length === 0 ? <p className="text-sm opacity-70">{localize('com_ui_context_hub_graph_empty')}</p> : (
-          <svg viewBox="0 0 640 230" className="w-full" role="img" aria-label={localize('com_ui_context_hub_graph_label')}>
+          <svg viewBox="0 0 640 230" className="mf-dash-graph-svg w-full" role="img" aria-label={localize('com_ui_context_hub_graph_label')}><defs><filter id="mf-node-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="mf-index-glow"><stop offset="0%" stopColor="#e9d5ff"/><stop offset="55%" stopColor="#a855f7"/><stop offset="100%" stopColor="#6d28d9"/></radialGradient></defs>
             {s.hubs.map((h, i) => {
               const a = (i / s.hubs.length) * Math.PI * 2;
               const drift = reduced.current ? 0 : 1;
@@ -106,7 +106,7 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
                     strokeDasharray="3 6" strokeDashoffset={reduced.current ? 0 : -tick * 16}
                     opacity={hover === h.title ? 0.8 : 0.3} />
                   {h.isNew && <circle cx={x} cy={y} r={r + 5 + Math.sin(tick * 2.4) * 2} fill="none" stroke="#eab308" strokeWidth="1.6" opacity="0.8" />}
-                  <circle cx={x} cy={y} r={r} fill={fill} opacity={0.55 + Math.min(0.45, h.degree / 14)} />
+                  <circle cx={x} cy={y} r={r} fill={fill} filter="url(#mf-node-glow)" opacity={0.55 + Math.min(0.45, h.degree / 14)} />
                   {h.contested && <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="800" fill="#fff">!</text>}
                   <text x={x} y={y + r + 13} textAnchor="middle" fontSize="10" fill="#e5e9ff" className="mf-mono"
                     fontWeight={hover === h.title ? 700 : 400}>
@@ -115,7 +115,7 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
                 </g>
               );
             })}
-            <circle cx="320" cy="115" r={25 + (reduced.current ? 0 : Math.sin(tick * 1.6) * 1.6)} fill="#a855f7" />
+            <circle cx="320" cy="115" r={25 + (reduced.current ? 0 : Math.sin(tick * 1.6) * 1.6)} fill="url(#mf-index-glow)" filter="url(#mf-node-glow)" />
             <text x="320" y="119" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff" className="mf-mono">index.md</text>
           </svg>
         )}
@@ -156,7 +156,7 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
           <button type="button" className="mt-2 text-xs underline" onClick={onOpenReview}>{localize('com_ui_context_hub_dash_judge')}</button>
         </section>
 
-        <section className="mf-dash-card">
+        <section className="mf-dash-card mf-dash-matrix-card">
           <h4 className="mf-mono text-sm font-bold">{localize('com_ui_context_hub_dash_cites')}</h4>
           <table className="mf-dash-matrix mf-mono" aria-label={localize('com_ui_context_hub_dash_cites')}>
             <thead><tr><th aria-label="from" />{matrixCols.map((c) => <th key={c.title} title={c.title}>{c.title.slice(0, 8)}</th>)}</tr></thead>

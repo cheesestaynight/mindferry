@@ -60,6 +60,7 @@ import { RaindropControls } from './RaindropControls';
 import { SkyloomControls } from './SkyloomControls';
 import { autoScrollAtom } from '~/store/autoScroll';
 import Avatar from '../SettingsTabs/Account/Avatar';
+import UpgradeButton from '../UpgradeButton';
 import CodeEnvironments from './CodeEnvironments';
 import About from '../SettingsTabs/About/About';
 import ApiKeys from '../SettingsTabs/ApiKeys';
@@ -807,6 +808,15 @@ export const registry: SettingEntry[] = [
     Component: Passkeys,
   },
   // Account · Billing
+  {
+    id: 'upgrade',
+    tab: ACCOUNT,
+    section: 'billing',
+    labelKey: 'com_nav_upgrade',
+    keywords: ['upgrade', 'pro', 'pricing', 'plan'],
+    show: () => true,
+    Component: () => <UpgradeButton layout="row" />,
+  },
   {
     id: 'tokenCredits',
     tab: ACCOUNT,
