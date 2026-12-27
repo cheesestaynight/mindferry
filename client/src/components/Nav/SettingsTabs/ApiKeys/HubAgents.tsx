@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button, Input, Spinner } from '@librechat/client';
 import { dataService } from 'librechat-data-provider';
-import type { THubAgent, THubAgentConnection, THubAgentTask, THubAgentTaskStatus } from 'librechat-data-provider';
+import type { THubAgent, THubAgentConnection, THubAgentRoom, THubAgentTask, THubAgentTaskStatus } from 'librechat-data-provider';
 import { useHubAgentNetworkQuery, useHubAgentNetworkMutation } from '~/data-provider';
 import { useLocalize } from '~/hooks';
 
@@ -107,6 +107,11 @@ function AgentCard({ agent, agents, tasks, ownerId, connections }: {
     dataService.updateHubAgentRules(agent.id, { profile: { visibility: v } }));
   const pause = useHubAgentNetworkMutation((status: THubAgent['status']) =>
     dataService.updateHubAgentRules(agent.id, { status }));
+  const [rulesText, setRulesText] = useState(agent.rules ?? '');
+  const [skillsText, setSkillsText] = useState((agent.skills ?? []).join(', '));
+  const saveRules = useHubAgentNetworkMutation(() =>
+    dataService.updateHubAgentRules(agent.id, { rules: rulesText.trim(),
+      skills: skillsText.split(',').map((v) => v.trim()).filter(Boolean) }));
   const mine = tasks.filter((t) => t.assignee === agent.id);
   const nowTask = mine.find((t) => t.status === 'in_progress') ?? mine.find((t) => t.status === 'review');
   const reviewCount = mine.filter((t) => t.status === 'review').length;
@@ -171,6 +176,20 @@ function AgentCard({ agent, agents, tasks, ownerId, connections }: {
             ? 'com_ui_context_hub_agents_review_required'
             : 'com_ui_context_hub_agents_review_optional'),
         })} · {localize('com_ui_context_hub_agents_connections', { 0: String(count) })}
+      </span>
+      <span className="flex flex-col gap-1.5">
+        <Input value={rulesText} onChange={(e) => setRulesText(e.target.value)}
+          placeholder={localize('com_ui_context_hub_agents_rules_placeholder')}
+          aria-label={`${agent.name} ${localize('com_ui_context_hub_agents_rules')}`} />
+        <span className="flex gap-1.5">
+          <Input value={skillsText} onChange={(e) => setSkillsText(e.target.value)}
+            placeholder={localize('com_ui_context_hub_agents_skills_placeholder')}
+            aria-label={`${agent.name} ${localize('com_ui_context_hub_agents_skills')}`} className="flex-1" />
+          <Button size="sm" variant="outline" disabled={saveRules.isLoading}
+            onClick={() => saveRules.mutate(undefined as never)}>
+            {localize('com_ui_context_hub_agents_save_rules')}
+          </Button>
+        </span>
       </span>
       <span className="mt-auto flex flex-wrap gap-1.5" role="group" aria-label={`${agent.name} sharing scope`}>
         {(Object.keys(SCOPE_KEYS) as Array<THubAgent['sharing']['scope']>).map((scope) => (
@@ -320,6 +339,145 @@ function TaskCard({ task, agents, onReview }: { task: THubAgentTask; agents: THu
   );
 }
 
+
+function RoomPanel({ room, agents }: { room: THubAgentRoom; agents: THubAgent[] }) {
+  const localize = useLocalize();
+  const [message, setMessage] = useState('');
+  const [splitTitle, setSplitTitle] = useState('');
+  const [todo, setTodo] = useState('');
+  const [memoryRef, setMemoryRef] = useState(room.sharedMemory?.ref ?? '');
+  const [cadence, setCadence] = useState(room.schedule?.cadence ?? '');
+  const [error, setError] = useState('');
+  const nameOf = (id: string) => id === 'vincent' ? 'Vincent' : agents.find((a) => a.id === id)?.name ?? id;
+  const projected = room.estimatedTokens + room.usedTokens;
+  const pct = Math.min(100, Math.round((projected / Math.max(1, room.tokenBudget)) * 100));
+  const wrap = (fn: () => Promise<unknown>) => async () => {
+    setError('');
+    try { await fn(); } catch { setError(localize('com_ui_context_hub_agents_room_halted')); }
+  };
+  const post = useHubAgentNetworkMutation((text: string) => dataService.postHubAgentRoomMessage(room.id, { from: 'vincent', text }));
+  const split = useHubAgentNetworkMutation((title: string) => dataService.splitHubAgentRoomTask(room.id, { title }));
+  const patch = useHubAgentNetworkMutation((vars: Parameters<typeof dataService.updateHubAgentRoom>[1]) =>
+    dataService.updateHubAgentRoom(room.id, vars));
+  const busy = post.isLoading || split.isLoading || patch.isLoading;
+  return (
+    <li className="mf-agent-card flex flex-col gap-3 p-5">
+      <span className="flex flex-wrap items-baseline gap-2">
+        <span className="mf-agent-name">{room.name}</span>
+        <span className="mf-mono text-text-tertiary">{room.project}</span>
+        <span className="text-text-tertiary ml-auto text-xs">
+          {localize('com_ui_context_hub_agents_room_lead', { 0: nameOf(room.leadAgentId) })}
+        </span>
+      </span>
+      <span className="flex flex-wrap gap-1.5">
+        {room.members.map((id) => (
+          <span key={id} className="bg-surface-primary text-text-secondary rounded-full px-2.5 py-1 text-xs">
+            @{id}{id === room.leadAgentId ? ' (lead)' : ''}
+          </span>
+        ))}
+      </span>
+      <span className="text-text-secondary text-xs">
+        {localize('com_ui_context_hub_agents_room_budget', { 0: String(projected), 1: String(room.tokenBudget), 2: String(room.estimatedTokens), 3: String(room.usedTokens) })}
+        {' · '}{localize('com_ui_context_hub_agents_room_rounds', { 0: String(Math.min(room.round, room.maxRounds)), 1: String(room.maxRounds) })}
+      </span>
+      <span className="bg-surface-primary block h-2 overflow-hidden rounded-full" aria-hidden="true">
+        <span className={`block h-full rounded-full ${room.budgetState === 'ask' ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} />
+      </span>
+      {room.budgetState === 'ask' && (
+        <span className="mf-needs-you flex flex-wrap items-center gap-2 px-3 py-2 text-sm" role="alert">
+          {localize('com_ui_context_hub_agents_room_budget_ask')}
+          <Button size="sm" disabled={busy} onClick={() => patch.mutate({ approveBudget: true })}>
+            {localize('com_ui_context_hub_agents_room_approve_budget')}
+          </Button>
+        </span>
+      )}
+      {room.roundState === 'stopped_review' && (
+        <span className="mf-needs-you flex flex-wrap items-center gap-2 px-3 py-2 text-sm" role="alert">
+          {localize('com_ui_context_hub_agents_room_stopped')}
+          <Button size="sm" disabled={busy} onClick={() => patch.mutate({ resume: true })}>
+            {localize('com_ui_context_hub_agents_resume')}
+          </Button>
+        </span>
+      )}
+      {error && <span className="text-sm text-amber-600" role="alert">{error}</span>}
+      <span className="flex flex-wrap gap-1.5">
+        <Input value={memoryRef} onChange={(e) => setMemoryRef(e.target.value)}
+          placeholder={localize('com_ui_context_hub_agents_room_memory_placeholder')}
+          aria-label={localize('com_ui_context_hub_agents_room_memory')} className="min-w-44 flex-1" />
+        <Input value={cadence} onChange={(e) => setCadence(e.target.value)}
+          placeholder={localize('com_ui_context_hub_agents_room_schedule_placeholder')}
+          aria-label={localize('com_ui_context_hub_agents_room_schedule')} className="min-w-36 flex-1" />
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => patch.mutate({
+          sharedMemory: memoryRef.trim() ? { title: 'Shared memory', ref: memoryRef.trim() } : undefined,
+          schedule: cadence.trim() ? { cadence: cadence.trim() } : undefined,
+        })}>{localize('com_ui_context_hub_agents_room_save_settings')}</Button>
+      </span>
+      {room.sharedMemory && (
+        <span className="text-text-tertiary text-xs">
+          {localize('com_ui_context_hub_agents_room_memory')}: {room.sharedMemory.title} · {room.sharedMemory.ref}
+        </span>
+      )}
+      <span className="flex flex-col gap-1">
+        {room.todos.map((t) => (
+          <label key={t.id} className="text-text-secondary flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={t.done} disabled={busy}
+              onChange={() => patch.mutate({ toggleTodo: t.id })} />
+            <span className={t.done ? 'line-through opacity-60' : ''}>{t.text}</span>
+          </label>
+        ))}
+        <span className="flex gap-1.5">
+          <Input value={todo} onChange={(e) => setTodo(e.target.value)}
+            placeholder={localize('com_ui_context_hub_agents_room_todo_placeholder')}
+            aria-label={localize('com_ui_context_hub_agents_room_todo_placeholder')} className="flex-1" />
+          <Button size="sm" variant="outline" disabled={busy || !todo.trim()}
+            onClick={() => { patch.mutate({ addTodo: todo.trim() }); setTodo(''); }}>
+            {localize('com_ui_context_hub_agents_room_add_todo')}
+          </Button>
+        </span>
+      </span>
+      <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto" aria-label={room.name}>
+        {room.messages.length === 0 && (
+          <li className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_room_no_messages')}</li>
+        )}
+        {room.messages.map((m) => (
+          <li key={m.id} className="bg-surface-secondary rounded-2xl px-3 py-2">
+            <span className="mf-mono text-text-tertiary block">
+              {nameOf(m.from)} · {stamp(m.at)} · R{m.round}{m.mentions.length ? ` · ${m.mentions.map((id) => `@${id}`).join(' ')}` : ''}
+            </span>
+            <span className="text-text-secondary text-sm">{m.text}</span>
+          </li>
+        ))}
+      </ul>
+      <form className="flex gap-1.5" onSubmit={(e) => {
+        e.preventDefault();
+        if (!message.trim()) return;
+        const text = message.trim(); setMessage('');
+        void wrap(async () => { await post.mutateAsync(text); })();
+      }}>
+        <Input value={message} onChange={(e) => setMessage(e.target.value)}
+          placeholder={localize('com_ui_context_hub_agents_room_message_placeholder')}
+          aria-label={localize('com_ui_context_hub_agents_room_message_placeholder')} className="flex-1" />
+        <Button type="submit" size="sm" disabled={busy || !message.trim()}>
+          {localize('com_ui_context_hub_agents_room_send')}
+        </Button>
+      </form>
+      <form className="flex gap-1.5" onSubmit={(e) => {
+        e.preventDefault();
+        if (!splitTitle.trim()) return;
+        const title = splitTitle.trim(); setSplitTitle('');
+        void wrap(async () => { await split.mutateAsync(title); })();
+      }}>
+        <Input value={splitTitle} onChange={(e) => setSplitTitle(e.target.value)}
+          placeholder={localize('com_ui_context_hub_agents_room_split_placeholder')}
+          aria-label={localize('com_ui_context_hub_agents_room_split_placeholder')} className="flex-1" />
+        <Button type="submit" size="sm" variant="outline" disabled={busy || !splitTitle.trim()}>
+          {localize('com_ui_context_hub_agents_room_split')}
+        </Button>
+      </form>
+    </li>
+  );
+}
+
 /** Agent Network: MindFerry at the center, one identity per agent, a shared
  *  task board with handoffs, evidence on results, and Vincent's review queue. */
 export default function HubAgents() {
@@ -333,6 +491,11 @@ export default function HubAgents() {
   const addAgent = useHubAgentNetworkMutation((vars: typeof newAgent) =>
     dataService.addHubAgent({ id: vars.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name: vars.name, provider: vars.provider, connectorType: vars.connectorType, endpoint: vars.endpoint, scope: vars.scope, canRead: ['kem'], requiresReview: vars.requiresReview }));
   const [lastDecision, setLastDecision] = useState<{ task: THubAgentTask; decision: 'approve' | 'reject' } | null>(null);
+  const [newRoom, setNewRoom] = useState({ name: '', project: '', leadAgentId: 'kem', tokenBudget: '50000', maxRounds: '5' });
+  const createRoom = useHubAgentNetworkMutation((vars: typeof newRoom) =>
+    dataService.createHubAgentRoom({ name: vars.name, project: vars.project || vars.name,
+      leadAgentId: vars.leadAgentId, members: (query.data?.agents ?? []).map((a) => a.id),
+      tokenBudget: Number(vars.tokenBudget) || undefined, maxRounds: Number(vars.maxRounds) || undefined }));
   const undo = useHubAgentNetworkMutation((taskId: string) =>
     dataService.updateHubAgentTask(taskId, { status: 'review' }));
   if (query.isLoading) {
@@ -341,7 +504,7 @@ export default function HubAgents() {
   if (query.isError || !query.data) {
     return <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_browse_load_error')}</p>;
   }
-  const { agents, board, connections, ownerId, tasks, reviewQueue } = query.data;
+  const { agents, board, connections, ownerId, tasks, reviewQueue, rooms } = query.data;
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
   const activity = tasks.flatMap((t) => [
     { at: t.createdAt, text: localize('com_ui_context_hub_agents_activity_created', { 0: nameOf(t.createdBy), 1: t.title, 2: nameOf(t.assignee) }) },
@@ -375,6 +538,43 @@ export default function HubAgents() {
       <ul className="mf-stagger grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {agents.map((agent) => <AgentCard key={agent.id} agent={agent} agents={agents} tasks={tasks} ownerId={ownerId} connections={connections ?? []} />)}
       </ul>
+      <section aria-label={localize('com_ui_context_hub_agents_rooms')} className="flex flex-col gap-3">
+        <h3 className="mf-display text-text-primary text-lg font-semibold">{localize('com_ui_context_hub_agents_rooms')}</h3>
+        <p className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_rooms_hint')}</p>
+        <form className="mf-agent-card flex flex-wrap items-center gap-2 p-4" onSubmit={(e) => {
+          e.preventDefault();
+          if (!newRoom.name.trim()) return;
+          createRoom.mutate({ ...newRoom, name: newRoom.name.trim() });
+          setNewRoom({ name: '', project: '', leadAgentId: 'kem', tokenBudget: '50000', maxRounds: '5' });
+        }}>
+          <Input value={newRoom.name} onChange={(e) => setNewRoom({ ...newRoom, name: e.target.value })}
+            placeholder={localize('com_ui_context_hub_agents_room_name')}
+            aria-label={localize('com_ui_context_hub_agents_room_name')} className="min-w-40 flex-1" />
+          <Input value={newRoom.project} onChange={(e) => setNewRoom({ ...newRoom, project: e.target.value })}
+            placeholder={localize('com_ui_context_hub_agents_room_project')}
+            aria-label={localize('com_ui_context_hub_agents_room_project')} className="min-w-32 flex-1" />
+          <select aria-label={localize('com_ui_context_hub_agents_room_lead_label')} value={newRoom.leadAgentId}
+            onChange={(e) => setNewRoom({ ...newRoom, leadAgentId: e.target.value })}
+            className="border-border-light bg-surface-secondary text-text-primary rounded-full border px-3 py-1.5 text-sm">
+            {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          <Input value={newRoom.tokenBudget} onChange={(e) => setNewRoom({ ...newRoom, tokenBudget: e.target.value })}
+            inputMode="numeric" aria-label={localize('com_ui_context_hub_agents_room_budget_label')} className="w-28" />
+          <Input value={newRoom.maxRounds} onChange={(e) => setNewRoom({ ...newRoom, maxRounds: e.target.value })}
+            inputMode="numeric" aria-label={localize('com_ui_context_hub_agents_room_rounds_label')} className="w-20" />
+          <Button type="submit" size="sm" disabled={createRoom.isLoading || !newRoom.name.trim()}>
+            {localize('com_ui_context_hub_agents_room_create')}
+          </Button>
+          <span className="text-text-tertiary w-full text-xs">{localize('com_ui_context_hub_agents_room_create_hint')}</span>
+        </form>
+        {(rooms ?? []).length === 0 ? (
+          <p className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_rooms_empty')}</p>
+        ) : (
+          <ul className="grid gap-4 xl:grid-cols-2">
+            {(rooms ?? []).map((room) => <RoomPanel key={room.id} room={room} agents={agents} />)}
+          </ul>
+        )}
+      </section>
       <form className="mf-agent-card flex flex-wrap items-center gap-2 p-4" onSubmit={(e) => { e.preventDefault(); if (!newAgent.name.trim()) return; addAgent.mutate(newAgent); setNewAgent({ name: '', provider: '', connectorType: 'manual', endpoint: '', scope: 'project-updates', requiresReview: true }); }}>
         <strong className="text-text-primary text-sm">Add your agent</strong>
         <Input value={newAgent.name} onChange={(e) => setNewAgent({ ...newAgent, name: e.target.value })} placeholder="Agent name" aria-label="Agent name" className="min-w-36 flex-1" />
