@@ -54,6 +54,11 @@ const loadLibraryView = () =>
     Component: m.LibraryListRoute,
   }));
 
+const loadSecondBrainView = () =>
+  importWithRecovery(() => import('~/components/Nav/SecondBrainRoute')).then((m) => ({
+    Component: m.default,
+  }));
+
 const loadPricingView = () =>
   importWithRecovery(() => import('~/components/Pricing')).then((m) => ({
     Component: m.PricingRoute,
@@ -258,6 +263,10 @@ export const router = createBrowserRouter(
                 {
                   path: 'library/:id',
                   lazy: loadLibraryReader,
+                },
+                {
+                  path: 'second-brain',
+                  lazy: loadSecondBrainView,
                 },
                 {
                   path: 'pricing',

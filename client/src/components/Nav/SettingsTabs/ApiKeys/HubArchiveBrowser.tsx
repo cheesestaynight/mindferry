@@ -160,12 +160,15 @@ type HubArchiveBrowserProps = {
   query?: string;
   /** Leave out MindFerry chats that are still in the chat list, for a host that lists those itself. */
   excludeLive?: boolean;
+  /** Tab to open on, for deep links such as Agent Network (?tab=agents). */
+  initialTab?: ArchiveTab;
 };
 
 export default function HubArchiveBrowser({
   onContinued,
   query: hostQuery,
   excludeLive = false,
+  initialTab = 'dashboard',
 }: HubArchiveBrowserProps) {
   const localize = useLocalize();
   const navigate = useNavigate();
@@ -176,7 +179,8 @@ export default function HubArchiveBrowser({
   const [surface, setSurface] = useState<THubSurface | undefined>(undefined);
   const [source, setSource] = useState<string | undefined>(undefined);
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
-  const [tab, setTab] = useState<ArchiveTab>('dashboard');
+  const [tab, setTab] = useState<ArchiveTab>(initialTab);
+  useEffect(() => { setTab(initialTab); }, [initialTab]);
   const [noteView, setNoteView] = useState<'list' | 'table'>('list');
   const searchRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
