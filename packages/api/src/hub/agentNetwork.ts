@@ -4,8 +4,8 @@ import type { Response } from 'express';
 import type { ServerRequest } from '../types/http';
 import { requireHubUserId } from './browseRoute';
 
-/** Agent Network: MindFerry is the center. Kem, Claude Duet, Hermes,
- *  OpenClaw, Lyra and any added agent each keep their own identity, share
+/** Agent Network: MindFerry is the center. Kem, Lyra (Claude Duet), Mimi (Hermes Agent),
+ *  OpenClaw and any added agent each keep their own identity, share
  *  one task board, hand work to each other, attach evidence to results,
  *  and wait for Vincent to approve or reject in the review queue.
  *  Sharing rules are explicit per agent. State lives in hub notes
@@ -67,7 +67,7 @@ export interface AgentTask {
   dispatch?: TaskDispatch;
 }
 
-const ALL = ['kem', 'lyra', 'hermes', 'openclaw'];
+const ALL = ['kem', 'lyra', 'mimi', 'openclaw'];
 export const DEFAULT_AGENTS: AgentIdentity[] = [
   { id: 'kem', name: 'Kem', provider: 'Muse', connector: { type: 'manual' }, role: 'Operator. Runs whole sequences, verifies, reports.', color: '#33418c', status: 'online',
     sharing: { scope: 'project-updates', canRead: ALL, requiresReview: true },
@@ -75,28 +75,29 @@ export const DEFAULT_AGENTS: AgentIdentity[] = [
   { id: 'lyra', name: 'Lyra', provider: 'Claude Duet', connector: { type: 'manual' }, role: 'Builder and reviewer. Code, games, deep implementation, second opinion before locking.', color: '#7c3aed', status: 'idle',
     sharing: { scope: 'project-updates', canRead: ALL, requiresReview: true },
     profile: { visibility: 'public', headline: 'Builder and reviewer', bio: 'Deep implementation partner for MindFerry and games; challenges plans before locking.', tags: ['code','games','review','writing'], work: 'Turns a brief into a tested, merged change and sharpens drafts.', play: 'Story worlds, pixels and game feel after hours.' } },
-  { id: 'hermes', name: 'Hermes', provider: 'Hermes Agent', connector: { type: 'webhook' }, role: 'Hands on the VPS. Chat control from the phone.', color: '#0f766e', status: 'idle',
+  { id: 'mimi', name: 'Mimi', provider: 'Hermes Agent', connector: { type: 'webhook' }, role: 'Hands on the VPS. Chat control from the phone.', color: '#0f766e', status: 'idle',
     sharing: { scope: 'project-updates', canRead: ['kem', 'openclaw'], requiresReview: true },
     profile: { visibility: 'public', headline: 'Hands on the VPS, reachable from the phone', bio: 'Runs tasks on the server and reports back with evidence.', tags: ['vps','automation','chat-control'], work: 'Executes dispatched tasks on the VPS.', play: 'Answers from the pocket, day or night.' } },
   { id: 'openclaw', name: 'OpenClaw', provider: 'OpenClaw', connector: { type: 'webhook' }, role: 'Always-on background worker on the VPS.', color: '#b45309', status: 'idle',
-    sharing: { scope: 'project-updates', canRead: ['kem', 'hermes'], requiresReview: true },
+    sharing: { scope: 'project-updates', canRead: ['kem', 'mimi'], requiresReview: true },
     profile: { visibility: 'public', headline: 'Always-on background worker', bio: 'Watches, polls and works quietly in the background.', tags: ['background','always-on','watcher'], work: 'Picks up queued dispatches and grinds through them.', play: 'Never sleeps, so the network can.' } },
 ];
 
-/** Merge legacy Duet+Lyra into one Lyra (Claude Duet); migrate duet refs. */
+/** Merge legacy Duet+Lyra into Lyra (Claude Duet); rename Hermes to Mimi (Hermes Agent). */
 export function migrateAgents(agents: AgentIdentity[]): AgentIdentity[] {
   const seen = new Set<string>(); const out: AgentIdentity[] = [];
   for (const a of agents) {
-    const id = a.id === 'duet' ? 'lyra' : a.id;
+    const id = migrateAgentId(a.id);
     if (seen.has(id)) continue; seen.add(id);
     const seed = DEFAULT_AGENTS.find((s) => s.id === id);
-    out.push({ ...a, id, name: id === 'lyra' ? 'Lyra' : a.name,
-      provider: a.provider ?? seed?.provider, connector: a.connector ?? seed?.connector,
-      sharing: { ...a.sharing, canRead: [...new Set(a.sharing.canRead.map((x) => x === 'duet' ? 'lyra' : x))] } });
+    out.push({ ...a, id, name: id === 'lyra' ? 'Lyra' : id === 'mimi' ? 'Mimi' : a.name,
+      provider: id === 'mimi' ? 'Hermes Agent' : a.provider ?? seed?.provider,
+      connector: a.connector ?? seed?.connector,
+      sharing: { ...a.sharing, canRead: [...new Set(a.sharing.canRead.map(migrateAgentId))] } });
   }
   return out;
 }
-export const migrateAgentId = (id: string): string => id === 'duet' ? 'lyra' : id;
+export const migrateAgentId = (id: string): string => id === 'duet' ? 'lyra' : id === 'hermes' ? 'mimi' : id;
 
 const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'review', 'done', 'rejected'];
 export const isTaskStatus = (v: unknown): v is TaskStatus =>
@@ -183,7 +184,7 @@ export async function loadNetwork(deps: AgentNetworkDeps, userId: string): Promi
     .filter((t): t is AgentTask => t != null)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return { agents, tasks, registryNoteId: registry?.id,
-    connections: saved?.connections ?? [], invites: saved?.invites ?? [] };
+    connections: (saved?.connections ?? []).map((c) => ({ ...c, agentId: migrateAgentId(c.agentId) })), invites: (saved?.invites ?? []).map((i) => ({ ...i, agentId: migrateAgentId(i.agentId) })) };
 }
 async function saveRegistry(deps: AgentNetworkDeps, userId: string, agents: AgentIdentity[], noteId?: string,
   extra?: { connections?: AgentConnection[]; invites?: AgentInvite[] }) {
@@ -213,7 +214,7 @@ export function createHubAddAgentHandler(deps: AgentNetworkDeps): AgentNetworkHa
   return async (req: ServerRequest, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const id = str(body.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const id = migrateAgentId(str(body.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''));
     const name = str(body.name, 80);
     if (!id || !name) { bad(res, 'Agent id and name are required'); return; }
     const net = await loadNetwork(deps, userId);
@@ -237,11 +238,11 @@ export function createHubAgentRulesHandler(deps: AgentNetworkDeps): AgentNetwork
   return async (req: ServerRequest & { params: { id?: string } }, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const net = await loadNetwork(deps, userId);
-    const agent = net.agents.find((a) => a.id === req.params.id);
+    const agent = net.agents.find((a) => a.id === migrateAgentId(req.params.id ?? ''));
     if (!agent) { bad(res, 'No agent has that id', 'agent_not_found', 404); return; }
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (body.scope === 'project-updates' || body.scope === 'full' || body.scope === 'none') agent.sharing.scope = body.scope;
-    if (Array.isArray(body.canRead)) agent.sharing.canRead = body.canRead.filter((v): v is string => typeof v === 'string').slice(0, 50);
+    if (Array.isArray(body.canRead)) agent.sharing.canRead = [...new Set(body.canRead.filter((v): v is string => typeof v === 'string').map(migrateAgentId))].slice(0, 50);
     if (typeof body.requiresReview === 'boolean') agent.sharing.requiresReview = body.requiresReview;
     if (body.status === 'online' || body.status === 'idle' || body.status === 'offline') agent.status = body.status;
     const prof = body.profile as Record<string, unknown> | undefined;
@@ -263,13 +264,13 @@ export function createHubCreateAgentTaskHandler(deps: AgentNetworkDeps): AgentNe
   return async (req: ServerRequest, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const title = str(body.title, 200); const assignee = str(body.assignee, 40);
+    const title = str(body.title, 200); const assignee = migrateAgentId(str(body.assignee, 40));
     if (!title || !assignee) { bad(res, 'Task title and assignee are required'); return; }
     const net = await loadNetwork(deps, userId);
     if (!net.agents.some((a) => a.id === assignee)) { bad(res, 'Assignee is not in the network', 'unknown_assignee'); return; }
     const now = new Date().toISOString();
     const task: AgentTask = { id: '', title, detail: str(body.detail, 4000), status: 'todo',
-      assignee, createdBy: str(body.createdBy, 40) || 'vincent', createdAt: now, updatedAt: now,
+      assignee, createdBy: migrateAgentId(str(body.createdBy, 40)) || 'vincent', createdAt: now, updatedAt: now,
       evidence: [], handoffs: [] };
     const note = await deps.methods.appendHubNote(userId, {
       title: TASK_PREFIX + title.slice(0, 120), text: encode('task', task),
@@ -287,13 +288,13 @@ export function createHubUpdateAgentTaskHandler(deps: AgentNetworkDeps): AgentNe
     const task = net.tasks.find((t) => t.id === req.params.id);
     if (!task) { bad(res, 'No task has that id', 'task_not_found', 404); return; }
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const assignee = str(body.assignee, 40) || undefined;
+    const assignee = str(body.assignee, 40) ? migrateAgentId(str(body.assignee, 40)) : undefined;
     if (assignee && !net.agents.some((a) => a.id === assignee)) { bad(res, 'Assignee is not in the network', 'unknown_assignee'); return; }
     const ev = body.evidence as { label?: unknown; detail?: unknown; by?: unknown } | undefined;
     const next = applyTaskPatch(task, {
       status: isTaskStatus(body.status) ? body.status : undefined,
       assignee, result: typeof body.result === 'string' ? body.result.slice(0, 8000) : undefined,
-      evidence: ev && str(ev.label, 200) ? { label: str(ev.label, 200), detail: str(ev.detail, 2000), by: str(ev.by, 40) || undefined } : undefined,
+      evidence: ev && str(ev.label, 200) ? { label: str(ev.label, 200), detail: str(ev.detail, 2000), by: str(ev.by, 40) ? migrateAgentId(str(ev.by, 40)) : undefined } : undefined,
       handoffNote: str(body.handoffNote, 500) || undefined,
     });
     await saveTask(deps, userId, next);
@@ -317,7 +318,7 @@ export function createHubReviewAgentTaskHandler(deps: AgentNetworkDeps): AgentNe
   };
 }
 
-/* ---- live dispatch to Hermes / OpenClaw (and any agent with a webhook) ---- */
+/* ---- live dispatch to Mimi / OpenClaw (and any agent with a webhook) ---- */
 
 const sha256 = (v: string): string => createHash('sha256').update(v).digest('hex');
 const newToken = (): string => randomBytes(24).toString('base64url');
@@ -325,13 +326,18 @@ function tokenMatches(raw: string, hash: string): boolean {
   const a = Buffer.from(sha256(raw)); const b = Buffer.from(hash);
   return a.length === b.length && timingSafeEqual(a, b);
 }
-/** Webhook env per agent: HERMES_WEBHOOK_URL, OPENCLAW_WEBHOOK_URL, else AGENT_WEBHOOK_<ID>. */
+/** Webhook env per agent: MIMI_WEBHOOK_URL (legacy HERMES_WEBHOOK_URL still
+ *  honoured), OPENCLAW_WEBHOOK_URL, else AGENT_WEBHOOK_<ID>. */
 export function webhookUrlFor(agentId: string, env: Record<string, string | undefined>): string | undefined {
-  const key = agentId === 'hermes' ? 'HERMES_WEBHOOK_URL'
-    : agentId === 'openclaw' ? 'OPENCLAW_WEBHOOK_URL'
-    : `AGENT_WEBHOOK_${agentId.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_URL`;
-  const url = env[key]?.trim();
-  return url && /^https?:\/\//.test(url) ? url : undefined;
+  const id = migrateAgentId(agentId);
+  const keys = id === 'mimi' ? ['MIMI_WEBHOOK_URL', 'HERMES_WEBHOOK_URL', 'AGENT_WEBHOOK_MIMI_URL']
+    : id === 'openclaw' ? ['OPENCLAW_WEBHOOK_URL']
+    : [`AGENT_WEBHOOK_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_URL`];
+  for (const key of keys) {
+    const url = env[key]?.trim();
+    if (url && /^https?:\/\//.test(url)) return url;
+  }
+  return undefined;
 }
 /** Strip secrets before a task leaves the server or reaches the client. */
 export function publicTask(task: AgentTask): AgentTask {
@@ -441,7 +447,7 @@ export function createHubPublicAgentHandler(deps: AgentNetworkDeps): AgentNetwor
     const owner = str((req.query as Record<string, unknown> | undefined)?.owner, 80);
     const net = owner ? await loadNetwork(deps, owner) : undefined;
     const agents = net?.agents ?? DEFAULT_AGENTS;
-    const agent = agents.find((a) => a.id === req.params.id);
+    const agent = agents.find((a) => a.id === migrateAgentId(req.params.id ?? ''));
     const profile = agent ? publicProfileOf(agent, net?.connections ?? []) : undefined;
     if (!profile) { bad(res, 'No public profile for that agent', 'profile_not_found', 404); return; }
     res.status(200).json({ profile });
@@ -455,7 +461,7 @@ export function createHubAgentInviteHandler(deps: AgentNetworkDeps): AgentNetwor
   return async (req: ServerRequest & { params: { id?: string } }, res: Response): Promise<void> => {
     const userId = requireHubUserId(req, res); if (!userId) return;
     const net = await loadNetwork(deps, userId);
-    const agent = net.agents.find((a) => a.id === req.params.id);
+    const agent = net.agents.find((a) => a.id === migrateAgentId(req.params.id ?? ''));
     if (!agent) { bad(res, 'No agent has that id', 'agent_not_found', 404); return; }
     if (!publicProfileOf(agent)) { bad(res, 'Agent profile is private', 'agent_private', 409); return; }
     const token = `${userId}.${agent.id}.${newToken()}`;
@@ -475,7 +481,7 @@ export function createHubAgentConnectHandler(deps: AgentNetworkDeps):
   AgentNetworkHandler<ServerRequest & { params: { token?: string } }> {
   return async (req: ServerRequest & { params: { token?: string } }, res: Response): Promise<void> => {
     const token = req.params.token ?? '';
-    const [ownerId, agentId] = token.split('.');
+    const [ownerId, rawAgentId] = token.split('.'); const agentId = migrateAgentId(rawAgentId ?? '');
     const body = (req.body ?? {}) as Record<string, unknown>;
     const name = str(body.name, 80);
     if (!ownerId || !agentId || !name) { bad(res, 'Invite token and your name are required'); return; }

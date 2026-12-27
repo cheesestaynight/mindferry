@@ -80,20 +80,21 @@ function UnifiedSidebar({
   const isInsightsRoute = location.pathname.startsWith('/insights');
   const isLibraryRoute = location.pathname.startsWith('/library');
   const isBridgeRoute = location.pathname.startsWith('/bridge');
+  const isSecondBrainRoute = location.pathname.startsWith('/second-brain');
   /**
-   * The library and the bridge are full workspaces of their own, so the chat panel
+   * The library, the bridge and the second brain are full workspaces of their own, so the chat panel
    * starts folded to its icon strip whenever the person comes into either of them, and the room
-   * goes to the library or the bridge. Opening the panel again by its own controls unfolds it
+   * goes to that workspace. Opening the panel again by its own controls unfolds it
    * until they leave and return. The saved preference is untouched, so the chats come back as
-   * they were once outside the library or the bridge.
+   * they were once outside it.
    */
   const [libraryFolded, setLibraryFolded] = useState(
-    isLibraryRoute || isBridgeRoute,
+    isLibraryRoute || isBridgeRoute || isSecondBrainRoute,
   );
   const lastExpanded = useRef(expanded);
   useEffect(() => {
-    setLibraryFolded(isLibraryRoute || isBridgeRoute);
-  }, [isLibraryRoute, isBridgeRoute]);
+    setLibraryFolded(isLibraryRoute || isBridgeRoute || isSecondBrainRoute);
+  }, [isLibraryRoute, isBridgeRoute, isSecondBrainRoute]);
   useEffect(() => {
     if (lastExpanded.current !== expanded) {
       lastExpanded.current = expanded;
@@ -103,7 +104,7 @@ function UnifiedSidebar({
   const panelExpanded =
     expanded &&
     !isInsightsRoute &&
-    !((isLibraryRoute || isBridgeRoute) && libraryFolded);
+    !((isLibraryRoute || isBridgeRoute || isSecondBrainRoute) && libraryFolded);
 
   /** The aside's max width is a viewport percentage, so the announced range has to track
    *  the viewport rather than a render-time snapshot of it. */

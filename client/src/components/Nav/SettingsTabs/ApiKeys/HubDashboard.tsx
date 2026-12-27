@@ -17,7 +17,7 @@ const hash4 = (text: string) => {
 };
 
 /**
- * LLM-wiki dashboard after the Buzzoni/Hermes video spec: raw sources stay
+ * LLM-wiki dashboard after the Buzzoni matrix-video spec: raw sources stay
  * read-only, the wiki is compiled under a schema, ingest/query/lint run
  * nightly, contested claims keep both sides until a human judges.
  * Semantic colors: blue normal, yellow ingest, purple query, orange lint.
@@ -62,6 +62,30 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
     { k: 'LINT', cls: 'mf-sem-lint', v: localize('com_ui_context_hub_dash_lint_v', { 0: s.contested }), hint: localize('com_ui_context_hub_dash_lint_hint', { 0: s.health }), pct: s.health },
   ];
 
+  /* Constellation layout: seeded scatter, dense core, no generic ring. */
+  const seedOf = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i += 1) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
+  const drift = reduced.current ? 0 : 1;
+  const nodes = s.hubs.map((h, i) => {
+    const a = seedOf(h.title) * Math.PI * 2 + i * 0.62;
+    const ring = 0.34 + 0.62 * seedOf(`${h.title}#r`);
+    return { ...h, i,
+      x: 450 + Math.cos(a) * 392 * ring + Math.sin(tick * 0.6 + i * 1.7) * 8 * drift,
+      y: 228 + Math.sin(a) * 178 * ring + Math.cos(tick * 0.5 + i * 2.3) * 7 * drift,
+      r: 5 + Math.min(17, h.degree * 2.2),
+      fill: h.contested ? '#fb923c' : h.isNew ? '#facc15' : '#60a5fa' };
+  });
+  const edges = nodes.flatMap((n, i) => nodes.slice(i + 1)
+    .map((m) => ({ n, m, d: Math.hypot(n.x - m.x, n.y - m.y) }))
+    .sort((x, y) => x.d - y.d).slice(0, 2)
+    .filter((e) => e.d < 330)
+    .map((e) => ({ key: `${n.title}-${e.m.title}`, x1: n.x, y1: n.y, x2: e.m.x, y2: e.m.y,
+      hot: hover === n.title || hover === e.m.title, fill: n.fill })));
+  const stars = Array.from({ length: 90 }, (_, i) => ({
+    x: seedOf(`star${i}x`) * 900, y: seedOf(`star${i}y`) * 456,
+    r: 0.6 + seedOf(`star${i}r`) * 1.3, o: 0.18 + seedOf(`star${i}o`) * 0.55,
+  }));
+  const scanX = reduced.current ? -60 : ((tick * 46) % 1020) - 60;
+
   return (
     <div className="mf-dashboard mf-dash-dark">
       <h3 className="mf-display text-2xl leading-tight">
@@ -81,42 +105,55 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
         ))}
       </div>
 
-      <section className="mf-dash-card mf-dash-graph">
-        <div className="flex items-baseline justify-between gap-2">
-          <h4 className="mf-display text-base">{localize('com_ui_context_hub_dash_graph')}</h4>
-          <button type="button" className="mf-mono text-xs underline" onClick={onOpenGraph}>
-            {s.wiki} notes / {s.links} links
+      <section className="mf-dash-graph">
+        <div className="mf-dash-graph-head">
+          <h4 className="mf-mono">{localize('com_ui_context_hub_dash_graph')}</h4>
+          <button type="button" className="mf-mono mf-dash-counts" onClick={onOpenGraph}>
+            {s.wiki} notes · {s.links} links
           </button>
         </div>
-        {s.hubs.length === 0 ? <p className="text-sm opacity-70">{localize('com_ui_context_hub_graph_empty')}</p> : (
-          <svg viewBox="0 0 640 230" className="mf-dash-graph-svg w-full" role="img" aria-label={localize('com_ui_context_hub_graph_label')}><defs><filter id="mf-node-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="mf-index-glow"><stop offset="0%" stopColor="#e9d5ff"/><stop offset="55%" stopColor="#a855f7"/><stop offset="100%" stopColor="#6d28d9"/></radialGradient></defs>
-            {s.hubs.map((h, i) => {
-              const a = (i / s.hubs.length) * Math.PI * 2;
-              const drift = reduced.current ? 0 : 1;
-              const x = 320 + Math.cos(a) * 238 + Math.sin(tick * 0.7 + i * 1.7) * 7 * drift;
-              const y = 115 + Math.sin(a) * 84 + Math.cos(tick * 0.55 + i * 2.3) * 6 * drift;
-              const r = 6 + Math.min(15, h.degree * 2);
-              const dim = hover != null && hover !== h.title;
-              const fill = h.contested ? '#f97316' : h.isNew ? '#eab308' : '#60a5fa';
+        {nodes.length === 0 ? <p className="text-sm opacity-70">{localize('com_ui_context_hub_graph_empty')}</p> : (
+          <svg viewBox="0 0 900 456" className="mf-dash-graph-svg w-full" role="img" aria-label={localize('com_ui_context_hub_graph_label')}>
+            <defs>
+              <filter id="mf-node-glow" x="-120%" y="-120%" width="340%" height="340%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <radialGradient id="mf-index-glow"><stop offset="0%" stopColor="#f3e8ff"/><stop offset="45%" stopColor="#c084fc"/><stop offset="100%" stopColor="#7c3aed"/></radialGradient>
+              <radialGradient id="mf-core-glow"><stop offset="0%" stopColor="#3b82f6" stopOpacity="0.34"/><stop offset="100%" stopColor="#3b82f6" stopOpacity="0"/></radialGradient>
+              <linearGradient id="mf-scan" x1="0" x2="1"><stop offset="0%" stopColor="#fb923c" stopOpacity="0"/><stop offset="50%" stopColor="#fb923c" stopOpacity="0.5"/><stop offset="100%" stopColor="#fb923c" stopOpacity="0"/></linearGradient>
+            </defs>
+            <ellipse cx="450" cy="228" rx="430" ry="205" fill="url(#mf-core-glow)" />
+            {stars.map((st, i) => <circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#dbeafe" opacity={st.o} />)}
+            {edges.map((e) => (
+              <line key={e.key} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={e.hot ? e.fill : '#7dd3fc'}
+                strokeWidth={e.hot ? 1.6 : 0.8} strokeDasharray="2 5"
+                strokeDashoffset={reduced.current ? 0 : -tick * 14} opacity={e.hot ? 0.9 : 0.28} />
+            ))}
+            {nodes.map((n) => (
+              <line key={`ix-${n.title}`} x1="450" y1="228" x2={n.x} y2={n.y} stroke="#a855f7"
+                strokeWidth="0.7" opacity={hover === n.title ? 0.75 : 0.16} />
+            ))}
+            <rect x={scanX} y="0" width="46" height="456" fill="url(#mf-scan)" opacity="0.35" />
+            {nodes.map((n) => {
+              const dim = hover != null && hover !== n.title;
               return (
-                <g key={h.title} opacity={dim ? 0.22 : 1}
-                  onMouseEnter={() => setHover(h.title)} onMouseLeave={() => setHover(null)}
+                <g key={n.title} opacity={dim ? 0.18 : 1}
+                  onMouseEnter={() => setHover(n.title)} onMouseLeave={() => setHover(null)}
                   style={{ cursor: 'pointer', transition: 'opacity 200ms ease' }}>
-                  <line x1="320" y1="115" x2={x} y2={y} stroke={fill}
-                    strokeDasharray="3 6" strokeDashoffset={reduced.current ? 0 : -tick * 16}
-                    opacity={hover === h.title ? 0.8 : 0.3} />
-                  {h.isNew && <circle cx={x} cy={y} r={r + 5 + Math.sin(tick * 2.4) * 2} fill="none" stroke="#eab308" strokeWidth="1.6" opacity="0.8" />}
-                  <circle cx={x} cy={y} r={r} fill={fill} filter="url(#mf-node-glow)" opacity={0.55 + Math.min(0.45, h.degree / 14)} />
-                  {h.contested && <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontWeight="800" fill="#fff">!</text>}
-                  <text x={x} y={y + r + 13} textAnchor="middle" fontSize="10" fill="#e5e9ff" className="mf-mono"
-                    fontWeight={hover === h.title ? 700 : 400}>
-                    {`${h.title.length > 22 ? `${h.title.slice(0, 21)}…` : h.title}.md`}
+                  <circle cx={n.x} cy={n.y} r={n.r * 2.6} fill={n.fill} opacity="0.13" />
+                  {n.isNew && <circle cx={n.x} cy={n.y} r={n.r + 7 + Math.sin(tick * 2.4) * 2.5} fill="none" stroke="#facc15" strokeWidth="1.6" opacity="0.9" />}
+                  <circle cx={n.x} cy={n.y} r={n.r} fill={n.fill} filter="url(#mf-node-glow)" opacity={0.72 + Math.min(0.28, n.degree / 18)} />
+                  <circle cx={n.x - n.r * 0.32} cy={n.y - n.r * 0.36} r={Math.max(1.6, n.r * 0.3)} fill="#fff" opacity="0.85" />
+                  {n.contested && <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff">!</text>}
+                  <text x={n.x} y={n.y + n.r + 15} textAnchor="middle" fontSize="11" fill={hover === n.title ? '#fff' : '#c7d2fe'} className="mf-mono"
+                    fontWeight={hover === n.title ? 700 : 400}>
+                    {`${n.title.length > 24 ? `${n.title.slice(0, 23)}…` : n.title}.md`}
                   </text>
                 </g>
               );
             })}
-            <circle cx="320" cy="115" r={25 + (reduced.current ? 0 : Math.sin(tick * 1.6) * 1.6)} fill="url(#mf-index-glow)" filter="url(#mf-node-glow)" />
-            <text x="320" y="119" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff" className="mf-mono">index.md</text>
+            <circle cx="450" cy="228" r={34 + (reduced.current ? 0 : Math.sin(tick * 1.6) * 2)} fill="url(#mf-index-glow)" filter="url(#mf-node-glow)" />
+            <circle cx="450" cy="228" r="52" fill="none" stroke="#c084fc" strokeWidth="1" strokeDasharray="3 7"
+              strokeDashoffset={reduced.current ? 0 : tick * 10} opacity="0.65" />
+            <text x="450" y="232" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff" className="mf-mono">index.md</text>
           </svg>
         )}
       </section>
@@ -127,7 +164,7 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
         <p><span className="mf-sem-lint">cron 02:00 &gt;</span> {localize('com_ui_context_hub_dash_term_cron', { 0: s.lintIssues, 1: s.contested })}</p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="mf-dash-panels">
         <section className="mf-dash-card">
           <h4 className="mf-mono text-sm font-bold">raw/ — read only</h4>
           <ul className="mf-dash-list mf-mono">
