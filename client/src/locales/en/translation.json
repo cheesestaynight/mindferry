@@ -4375,5 +4375,7 @@
   "com_ui_context_hub_dash_nd_graph": "Graph cards",
   "com_ui_context_hub_dash_nd_loading": "Loading real data…",
   "com_ui_context_hub_dash_nd_healthy": "healthy",
-  "com_ui_context_hub_dash_nd_activity": "Recent agent activity"
+  "com_ui_context_hub_dash_nd_activity": "Recent agent activity",
+  "com_ui_context_hub_dash_nd_factory": "Software factory · agent board",
+  "com_ui_context_hub_dash_nd_empty_col": "Nothing here"
 }

@@ -171,6 +171,42 @@ export default function HubDashboard({ notes, syncSources, threadCount, isLoadin
         </button>
       </section>
 
+
+      <section className="nd-factory" aria-label={localize('com_ui_context_hub_dash_nd_factory')}>
+        <div className="nd-factory-head">
+          <h4 className="nd-panel-head"><span className="nd-dot nd-dot-live" aria-hidden="true" />
+            {localize('com_ui_context_hub_dash_nd_factory')}</h4>
+          <ol className="nd-pipeline">
+            {['INGEST', 'TRIAGE', 'BUILD', 'REVIEW', 'SHIP'].map((stage, i) => (
+              <li key={stage} className={i === 3 && s.contested + tasks.filter((t) => t.status === 'review').length > 0 ? 'nd-stage-live' : ''}>
+                {stage}{i < 4 && <span aria-hidden="true"> →</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="nd-kanban">
+          {(['todo', 'in_progress', 'review', 'done'] as const).map((col) => {
+            const colTasks = tasks.filter((t) => t.status === col);
+            return (
+              <div key={col} className={`nd-col${col === 'review' ? ' nd-col-live' : ''}`}>
+                <h5>{col.replace('_', ' ').toUpperCase()}<b>{colTasks.length}</b></h5>
+                {colTasks.length === 0
+                  ? <p className="nd-empty">{localize('com_ui_context_hub_dash_nd_empty_col')}</p>
+                  : colTasks.slice(0, 4).map((t) => (
+                    <article key={t.id} className="nd-task">
+                      <p>{trunc(t.title, 64)}</p>
+                      <span className="nd-card-meta">
+                        {agents.find((a) => a.id === t.assignee)?.name ?? t.assignee} · {day(t.updatedAt)}
+                        {t.evidence.length > 0 ? ` · ${t.evidence.length} evidence` : ''}
+                      </span>
+                    </article>
+                  ))}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       <div className="nd-panels">
         {panel('VAULT', rows(vault.map(([k, v]) => [trunc(k, 26), String(v)])))}
         {panel('AGENTS', agents.length === 0
