@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@librechat/client';
 import type { THubNote, THubSyncSource } from 'librechat-data-provider';
+import { useHubAgentNetworkQuery, useHubNotebooksQuery } from '~/data-provider';
 import { dashboardStats } from './dashboardStats';
 import { sourceLabel } from './surface';
 import { useLocalize } from '~/hooks';
@@ -10,220 +11,219 @@ type Props = {
   isLoading: boolean; isError: boolean; onOpenReview: () => void; onOpenGraph: () => void;
 };
 
-const hash4 = (text: string) => {
-  let h = 0;
-  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) >>> 0;
-  return h.toString(16).slice(0, 4).padStart(4, '0');
-};
+const trunc = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+const day = (iso: string) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
 /**
- * LLM-wiki dashboard after the Buzzoni matrix-video spec: raw sources stay
- * read-only, the wiki is compiled under a schema, ingest/query/lint run
- * nightly, contested claims keep both sides until a human judges.
- * Semantic colors: blue normal, yellow ingest, purple query, orange lint.
- * Every number is real hub data.
+ * Neon Dusk dashboard (demo poster layout): dark stage, pink live accents,
+ * lavender structure, square hairline panels, mono labels. Every figure is
+ * real hub data (notes, sync, agents, notebooks); theme sliders only change
+ * presentation. Featured callout cycles under user control (prev/next/pause).
  */
 export default function HubDashboard({ notes, syncSources, threadCount, isLoading, isError, onOpenReview, onOpenGraph }: Props) {
   const localize = useLocalize();
+  const agentsQuery = useHubAgentNetworkQuery();
+  const booksQuery = useHubNotebooksQuery();
   const s = useMemo(() => dashboardStats(notes, syncSources, threadCount), [notes, syncSources, threadCount]);
-  const [tick, setTick] = useState(0);
-  const [hover, setHover] = useState<string | null>(null);
-  const reduced = useRef(false);
+  const [hue, setHue] = useState(0);
+  const [glow, setGlow] = useState(70);
+  const [density, setDensity] = useState(50);
+  const [graphCount, setGraphCount] = useState(8);
+  const [featIdx, setFeatIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced.current) return;
-    let raf = 0; const start = performance.now();
-    const loop = (t: number) => { setTick((t - start) / 1000); raf = requestAnimationFrame(loop); };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReduced(mq.matches);
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
   }, []);
+
+  const wiki = useMemo(
+    () => notes.filter((n) => n.source !== 'agent-network' && (n.status ?? 'approved') === 'approved'),
+    [notes],
+  );
+  const featured = useMemo(
+    () => [...wiki].sort((a, b) =>
+      ((b.links?.backlinks.length ?? 0) + (b.links?.outgoing.length ?? 0)) -
+      ((a.links?.backlinks.length ?? 0) + (a.links?.outgoing.length ?? 0))).slice(0, 5),
+    [wiki],
+  );
+  useEffect(() => {
+    if (paused || reduced || featured.length < 2) return undefined;
+    const id = window.setInterval(() => setFeatIdx((i) => (i + 1) % featured.length), 6000);
+    return () => window.clearInterval(id);
+  }, [paused, reduced, featured.length]);
+
   if (isLoading) return <div className="flex justify-center py-10"><Spinner className="h-6 w-6" /></div>;
   if (isError) return <p className="py-6 text-center text-sm">{localize('com_ui_context_hub_browse_notes_load_error')}</p>;
 
-  const wikiNotes = notes.filter((n) => n.source !== 'agent-network' && (n.status ?? 'approved') === 'approved');
-  const proposed = notes.filter((n) => n.source !== 'agent-network' && n.status === 'proposed');
-  const rawFiles = [...wikiNotes].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 6);
-  const claimA = proposed[0];
-  const claimB = claimA ? wikiNotes.find((n) => n.category != null && n.category === claimA.category) ?? wikiNotes[0] : undefined;
-  const matrixRows = s.topCiting.slice(0, 5);
-  const matrixCols = s.topCited.slice(0, 5);
-  const cites = (from: string, to: string) =>
-    wikiNotes.find((n) => n.title === from)?.links?.outgoing.includes(to) ?? false;
-  const night = [
-    { label: localize('com_ui_context_hub_dash_orphans'), value: s.orphans },
-    { label: localize('com_ui_context_hub_dash_broken'), value: s.unresolved },
-    { label: localize('com_ui_context_hub_dash_stale'), value: s.stale },
-    { label: localize('com_ui_context_hub_dash_contested_short'), value: s.contested },
-  ];
-  const nightMax = Math.max(1, ...night.map((r) => r.value));
-  const cards = [
-    { k: 'INGEST', cls: 'mf-sem-ingest', v: `${s.wiki} / ${s.raw} pages`, hint: localize('com_ui_context_hub_dash_ingest_hint', { 0: s.wiki }), pct: s.raw ? (s.wiki / s.raw) * 100 : 0 },
-    { k: 'QUERY', cls: 'mf-sem-query', v: localize('com_ui_context_hub_dash_query_v'), hint: localize('com_ui_context_hub_dash_query_hint', { 0: s.links }), pct: s.wiki ? Math.min(100, (s.links / s.wiki) * 50) : 0 },
-    { k: 'LINT', cls: 'mf-sem-lint', v: localize('com_ui_context_hub_dash_lint_v', { 0: s.contested }), hint: localize('com_ui_context_hub_dash_lint_hint', { 0: s.health }), pct: s.health },
-  ];
+  const agents = agentsQuery.data?.agents ?? [];
+  const tasks = agentsQuery.data?.tasks ?? [];
+  const books = booksQuery.data?.notebooks ?? [];
+  const feat = featured[Math.min(featIdx, Math.max(0, featured.length - 1))];
+  const cards = s.hubs.slice(0, graphCount);
+  const byCat = new Map<string, number>();
+  for (const n of wiki) byCat.set(n.category ?? sourceLabel(n.source ?? 'mindferry'), (byCat.get(n.category ?? sourceLabel(n.source ?? 'mindferry')) ?? 0) + 1);
+  const vault = [...byCat.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const recent = [...wiki].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
+  const ticker = tasks.length > 0
+    ? [...tasks].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 8)
+        .map((t) => `${agents.find((a) => a.id === t.assignee)?.name ?? t.assignee} · ${t.title} · ${t.status.replace('_', ' ')}`)
+    : agents.map((a) => `${a.name} · ${a.status}`);
+  const pad = 0.55 + density / 100;
+  const style = {
+    '--nd-glow': String(glow / 100),
+    '--nd-pad': `${pad.toFixed(2)}rem`,
+    filter: hue === 0 ? undefined : `hue-rotate(${hue}deg)`,
+  } as React.CSSProperties;
 
-  /* Constellation layout: seeded scatter, dense core, no generic ring. */
-  const seedOf = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i += 1) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
-  const drift = reduced.current ? 0 : 1;
-  const nodes = s.hubs.map((h, i) => {
-    const a = seedOf(h.title) * Math.PI * 2 + i * 0.62;
-    const ring = 0.34 + 0.62 * seedOf(`${h.title}#r`);
-    return { ...h, i,
-      x: 450 + Math.cos(a) * 392 * ring + Math.sin(tick * 0.6 + i * 1.7) * 8 * drift,
-      y: 228 + Math.sin(a) * 178 * ring + Math.cos(tick * 0.5 + i * 2.3) * 7 * drift,
-      r: 5 + Math.min(17, h.degree * 2.2),
-      fill: h.contested ? '#fb923c' : h.isNew ? '#facc15' : '#60a5fa' };
-  });
-  const edges = nodes.flatMap((n, i) => nodes.slice(i + 1)
-    .map((m) => ({ n, m, d: Math.hypot(n.x - m.x, n.y - m.y) }))
-    .sort((x, y) => x.d - y.d).slice(0, 2)
-    .filter((e) => e.d < 330)
-    .map((e) => ({ key: `${n.title}-${e.m.title}`, x1: n.x, y1: n.y, x2: e.m.x, y2: e.m.y,
-      hot: hover === n.title || hover === e.m.title, fill: n.fill })));
-  const stars = Array.from({ length: 90 }, (_, i) => ({
-    x: seedOf(`star${i}x`) * 900, y: seedOf(`star${i}y`) * 456,
-    r: 0.6 + seedOf(`star${i}r`) * 1.3, o: 0.18 + seedOf(`star${i}o`) * 0.55,
-  }));
-  const scanX = reduced.current ? -60 : ((tick * 46) % 1020) - 60;
+  const slider = (label: string, value: number, set: (v: number) => void, min: number, max: number) => (
+    <label className="nd-slider">
+      <span>{label}<b>{value}</b></span>
+      <input type="range" min={min} max={max} value={value} aria-label={label}
+        onChange={(e) => set(Number(e.target.value))} />
+    </label>
+  );
+  const panel = (title: string, body: React.ReactNode, live = false) => (
+    <section className="nd-panel">
+      <h4 className="nd-panel-head"><span className={live ? 'nd-dot nd-dot-live' : 'nd-dot'} aria-hidden="true" />{title}</h4>
+      {body}
+    </section>
+  );
+  const rows = (items: Array<[string, string]>) => (
+    <ul className="nd-rows">{items.map(([k, v]) => <li key={k}><span>{k}</span><b>{v}</b></li>)}</ul>
+  );
 
   return (
-    <div className="mf-dashboard mf-dash-dark">
-      <h3 className="mf-display text-2xl leading-tight">
-        {localize('com_ui_context_hub_dash_headline_a')}{' '}
-        <span className="mf-dash-hl mf-sem-query">{localize('com_ui_context_hub_dash_headline_b')}</span>{' '}
-        {localize('com_ui_context_hub_dash_headline_c')}{' '}
-        <span className="mf-dash-hl mf-sem-ingest">{localize('com_ui_context_hub_dash_headline_d')}</span>
-      </h3>
-      <div className="flex flex-wrap gap-2" role="list" aria-label="Ingest query lint status">
-        {cards.map((c) => (
-          <div key={c.k} role="listitem" className={`mf-dash-pill ${c.cls}`}>
-            <span className="mf-mono mf-dash-pill-k">{c.k}</span>
-            <span className="mf-mono text-lg font-bold">{c.v}</span>
-            <span className="mf-dash-bar"><span style={{ width: `${Math.round(c.pct)}%` }} /></span>
-            <span className="text-xs opacity-70">{c.hint}</span>
+    <div className="nd" style={style}>
+      <header className="nd-header">
+        <div>
+          <p className="nd-brand">MINDFERRY <span>/</span> SECOND BRAIN</p>
+          <p className="nd-sub">{localize('com_ui_context_hub_dash_nd_sub')}</p>
+        </div>
+        <dl className="nd-stats">
+          {[
+            [localize('com_ui_context_hub_dash_nd_notes'), s.wiki],
+            [localize('com_ui_context_hub_dash_nd_links'), s.links],
+            [localize('com_ui_context_hub_dash_nd_agents'), agents.length],
+            [localize('com_ui_context_hub_dash_nd_orphans'), s.orphans],
+          ].map(([k, v]) => (
+            <div key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>
+          ))}
+        </dl>
+      </header>
+      <div className="nd-rule" aria-hidden="true" />
+
+      <section className="nd-stage" aria-label={localize('com_ui_context_hub_dash_graph')}>
+        <svg className="nd-web" viewBox="0 0 1000 460" preserveAspectRatio="none" aria-hidden="true">
+          {cards.map((c, i) => {
+            const a = (i / Math.max(1, cards.length)) * Math.PI * 2 - Math.PI / 2;
+            const x = 500 + Math.cos(a) * 400; const y = 230 + Math.sin(a) * 175;
+            return (
+              <g key={c.title}>
+                <line x1="500" y1="230" x2={x} y2={y} className="nd-spoke" />
+                <circle cx={x} cy={y} r="3.5" className={c.contested ? 'nd-node-live' : 'nd-node'} />
+              </g>
+            );
+          })}
+        </svg>
+        <div className="nd-core" aria-hidden="true"><span className="nd-crystal" /><span className="nd-core-label">index.md</span></div>
+        {cards.map((c, i) => {
+          const a = (i / Math.max(1, cards.length)) * Math.PI * 2 - Math.PI / 2;
+          const left = 50 + Math.cos(a) * 40; const top = 50 + Math.sin(a) * 38;
+          const note = wiki.find((n) => n.title === c.title);
+          return (
+            <article key={c.title} className={`nd-card${c.contested ? ' nd-card-live' : ''}`}
+              style={{ left: `${left}%`, top: `${top}%` }}>
+              <h5>{trunc(c.title, 34)}</h5>
+              <p>{note ? trunc(note.text.replace(/\s+/g, ' '), 72) : ''}</p>
+              <span className="nd-pill">{note?.category ?? sourceLabel(note?.source ?? 'mindferry')}</span>
+              <span className="nd-card-meta">{c.degree} links{c.isNew ? ' · new' : ''}</span>
+            </article>
+          );
+        })}
+        {feat != null && (
+          <aside className="nd-featured" aria-live={paused || reduced ? 'polite' : 'off'}>
+            <p className="nd-featured-head">{localize('com_ui_context_hub_dash_nd_featured')}</p>
+            <h5>{trunc(feat.title, 60)}</h5>
+            <p className="nd-featured-text">{trunc(feat.text.replace(/\s+/g, ' '), 180)}</p>
+            <p className="nd-card-meta">
+              {sourceLabel(feat.source ?? 'mindferry')} · {day(feat.createdAt)} ·{' '}
+              {(feat.links?.outgoing.length ?? 0) + (feat.links?.backlinks.length ?? 0)} links
+            </p>
+            <div className="nd-featured-controls">
+              <button type="button" aria-label={localize('com_ui_context_hub_dash_nd_prev')}
+                onClick={() => setFeatIdx((i) => (i - 1 + featured.length) % featured.length)}>←</button>
+              <button type="button" aria-pressed={paused}
+                onClick={() => setPaused((p) => !p)}>
+                {localize(paused ? 'com_ui_context_hub_dash_nd_resume' : 'com_ui_context_hub_dash_nd_pause')}
+              </button>
+              <button type="button" aria-label={localize('com_ui_context_hub_dash_nd_next')}
+                onClick={() => setFeatIdx((i) => (i + 1) % featured.length)}>→</button>
+              <span>{Math.min(featIdx, featured.length - 1) + 1}/{featured.length}</span>
+            </div>
+          </aside>
+        )}
+        <button type="button" className="nd-open-graph" onClick={onOpenGraph}>
+          {localize('com_ui_context_hub_dash_open_graph', { 0: s.wiki, 1: s.links })}
+        </button>
+      </section>
+
+      <div className="nd-panels">
+        {panel('VAULT', rows(vault.map(([k, v]) => [trunc(k, 26), String(v)])))}
+        {panel('AGENTS', agents.length === 0
+          ? <p className="nd-empty">{localize('com_ui_context_hub_dash_nd_loading')}</p>
+          : rows(agents.slice(0, 6).map((a) => [a.name, a.status])), true)}
+        {panel('THEME', (
+          <div>
+            {slider(localize('com_ui_context_hub_dash_nd_hue'), hue, setHue, -60, 60)}
+            {slider(localize('com_ui_context_hub_dash_nd_glow'), glow, setGlow, 0, 100)}
+            {slider(localize('com_ui_context_hub_dash_nd_density'), density, setDensity, 0, 100)}
+            {slider(localize('com_ui_context_hub_dash_nd_graph'), graphCount, setGraphCount, 4, 12)}
           </div>
+        ))}
+        {panel('SYNC', rows(s.sources.slice(0, 6).map((r) => [sourceLabel(r.name), `${r.notes} · ${r.health}`])))}
+        {panel('GRAPH HEALTH', (
+          <div>
+            {rows([
+              [localize('com_ui_context_hub_dash_orphans'), String(s.orphans)],
+              [localize('com_ui_context_hub_dash_broken'), String(s.unresolved)],
+              [localize('com_ui_context_hub_dash_stale'), String(s.stale)],
+              [localize('com_ui_context_hub_dash_contested_short'), String(s.contested)],
+            ])}
+            <p className="nd-health"><b>{s.health}%</b> {localize('com_ui_context_hub_dash_nd_healthy')}</p>
+            {s.contested > 0 && (
+              <button type="button" className="nd-link" onClick={onOpenReview}>
+                {localize('com_ui_context_hub_dash_judge')} ({s.contested})
+              </button>
+            )}
+          </div>
+        ), s.contested > 0)}
+        {panel('CLIPPER / RECENT', rows(recent.map((n) => [trunc(n.title, 26), day(n.createdAt)])))}
+        {panel('NOTEBOOKS', books.length === 0
+          ? <p className="nd-empty">{localize('com_ui_context_hub_dash_nd_loading')}</p>
+          : rows(books.slice(0, 6).map((b) => [trunc(b.topic, 26), String(b.noteCount)])))}
+        {panel('API / PLUGIN', (
+          <pre className="nd-code">{`GET /api/hub/notes
+GET /api/hub/notebooks
+GET /api/hub/agents
+MCP: search_context
+     read_notes · append_note`}</pre>
         ))}
       </div>
 
-      <section className="mf-dash-graph">
-        <div className="mf-dash-graph-head">
-          <h4 className="mf-mono">{localize('com_ui_context_hub_dash_graph')}</h4>
-          <button type="button" className="mf-mono mf-dash-counts" onClick={onOpenGraph}>
-            {s.wiki} notes · {s.links} links
-          </button>
-        </div>
-        {nodes.length === 0 ? <p className="text-sm opacity-70">{localize('com_ui_context_hub_graph_empty')}</p> : (
-          <svg viewBox="0 0 900 456" className="mf-dash-graph-svg w-full" role="img" aria-label={localize('com_ui_context_hub_graph_label')}>
-            <defs>
-              <filter id="mf-node-glow" x="-120%" y="-120%" width="340%" height="340%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-              <radialGradient id="mf-index-glow"><stop offset="0%" stopColor="#f3e8ff"/><stop offset="45%" stopColor="#c084fc"/><stop offset="100%" stopColor="#7c3aed"/></radialGradient>
-              <radialGradient id="mf-core-glow"><stop offset="0%" stopColor="#3b82f6" stopOpacity="0.34"/><stop offset="100%" stopColor="#3b82f6" stopOpacity="0"/></radialGradient>
-              <linearGradient id="mf-scan" x1="0" x2="1"><stop offset="0%" stopColor="#fb923c" stopOpacity="0"/><stop offset="50%" stopColor="#fb923c" stopOpacity="0.5"/><stop offset="100%" stopColor="#fb923c" stopOpacity="0"/></linearGradient>
-            </defs>
-            <ellipse cx="450" cy="228" rx="430" ry="205" fill="url(#mf-core-glow)" />
-            {stars.map((st, i) => <circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#dbeafe" opacity={st.o} />)}
-            {edges.map((e) => (
-              <line key={e.key} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={e.hot ? e.fill : '#7dd3fc'}
-                strokeWidth={e.hot ? 1.6 : 0.8} strokeDasharray="2 5"
-                strokeDashoffset={reduced.current ? 0 : -tick * 14} opacity={e.hot ? 0.9 : 0.28} />
-            ))}
-            {nodes.map((n) => (
-              <line key={`ix-${n.title}`} x1="450" y1="228" x2={n.x} y2={n.y} stroke="#a855f7"
-                strokeWidth="0.7" opacity={hover === n.title ? 0.75 : 0.16} />
-            ))}
-            <rect x={scanX} y="0" width="46" height="456" fill="url(#mf-scan)" opacity="0.35" />
-            {nodes.map((n) => {
-              const dim = hover != null && hover !== n.title;
-              return (
-                <g key={n.title} opacity={dim ? 0.18 : 1}
-                  onMouseEnter={() => setHover(n.title)} onMouseLeave={() => setHover(null)}
-                  style={{ cursor: 'pointer', transition: 'opacity 200ms ease' }}>
-                  <circle cx={n.x} cy={n.y} r={n.r * 2.6} fill={n.fill} opacity="0.13" />
-                  {n.isNew && <circle cx={n.x} cy={n.y} r={n.r + 7 + Math.sin(tick * 2.4) * 2.5} fill="none" stroke="#facc15" strokeWidth="1.6" opacity="0.9" />}
-                  <circle cx={n.x} cy={n.y} r={n.r} fill={n.fill} filter="url(#mf-node-glow)" opacity={0.72 + Math.min(0.28, n.degree / 18)} />
-                  <circle cx={n.x - n.r * 0.32} cy={n.y - n.r * 0.36} r={Math.max(1.6, n.r * 0.3)} fill="#fff" opacity="0.85" />
-                  {n.contested && <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff">!</text>}
-                  <text x={n.x} y={n.y + n.r + 15} textAnchor="middle" fontSize="11" fill={hover === n.title ? '#fff' : '#c7d2fe'} className="mf-mono"
-                    fontWeight={hover === n.title ? 700 : 400}>
-                    {`${n.title.length > 24 ? `${n.title.slice(0, 23)}…` : n.title}.md`}
-                  </text>
-                </g>
-              );
-            })}
-            <circle cx="450" cy="228" r={34 + (reduced.current ? 0 : Math.sin(tick * 1.6) * 2)} fill="url(#mf-index-glow)" filter="url(#mf-node-glow)" />
-            <circle cx="450" cy="228" r="52" fill="none" stroke="#c084fc" strokeWidth="1" strokeDasharray="3 7"
-              strokeDashoffset={reduced.current ? 0 : tick * 10} opacity="0.65" />
-            <text x="450" y="232" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff" className="mf-mono">index.md</text>
-          </svg>
-        )}
-      </section>
-
-      <div className="mf-dash-terminal mf-mono" aria-label={localize('com_ui_context_hub_dash_flow')}>
-        <p><span className="mf-sem-normal">you &gt;</span> {localize('com_ui_context_hub_dash_term_you')}</p>
-        <p><span className="mf-sem-query">mindferry &gt;</span> {localize('com_ui_context_hub_dash_term_mf', { 0: s.wiki, 1: s.links })}</p>
-        <p><span className="mf-sem-lint">cron 02:00 &gt;</span> {localize('com_ui_context_hub_dash_term_cron', { 0: s.lintIssues, 1: s.contested })}</p>
-      </div>
-
-      <div className="mf-dash-panels">
-        <section className="mf-dash-card">
-          <h4 className="mf-mono text-sm font-bold">raw/ — read only</h4>
-          <ul className="mf-dash-list mf-mono">
-            {rawFiles.map((n, i) => (
-              <li key={n.id}><span>{n.title.length > 30 ? `${n.title.slice(0, 29)}…` : n.title}.md</span>
-                <span className={i === 0 ? 'mf-sem-ingest' : 'opacity-60'}>{i === 0 ? 'new' : hash4(n.title + n.createdAt)}</span></li>
-            ))}
-          </ul>
-          <p className="mf-mono mt-2 text-xs opacity-70">raw files edited: 0 · {s.sources.map((r) => `${sourceLabel(r.name)} ${r.notes}`).join(' · ')}</p>
-        </section>
-
-        <section className="mf-dash-card">
-          <h4 className="mf-mono text-sm font-bold">{localize('com_ui_context_hub_dash_contested', { 0: s.contested })}</h4>
-          {claimA == null ? <p className="text-sm opacity-70">{localize('com_ui_context_hub_review_empty')}</p> : (
-            <>
-              <pre className="mf-dash-front mf-mono">{`title: ${claimA.title}\ntype: concept\nupdated: ${new Date(claimA.createdAt).toLocaleDateString()}\nsources: 2\nconfidence: medium\ncontested: true`}</pre>
-              <div className="mf-dash-claim mf-sem-lint"><span className="line-clamp-2">{claimA.text}</span>
-                <span className="mf-mono text-xs opacity-80">{sourceLabel(claimA.source ?? 'mindferry')} · {new Date(claimA.createdAt).toLocaleDateString()} · kept</span></div>
-              <p className="mf-mono py-1 text-center text-xs opacity-70">both stay</p>
-              {claimB != null && (
-                <div className="mf-dash-claim mf-sem-normal"><span className="line-clamp-2">{claimB.text}</span>
-                  <span className="mf-mono text-xs opacity-80">{claimB.title} · {new Date(claimB.createdAt).toLocaleDateString()} · kept</span></div>
-              )}
-            </>
-          )}
-          <button type="button" className="mt-2 text-xs underline" onClick={onOpenReview}>{localize('com_ui_context_hub_dash_judge')}</button>
-        </section>
-
-        <section className="mf-dash-card mf-dash-matrix-card">
-          <h4 className="mf-mono text-sm font-bold">{localize('com_ui_context_hub_dash_cites')}</h4>
-          <table className="mf-dash-matrix mf-mono" aria-label={localize('com_ui_context_hub_dash_cites')}>
-            <thead><tr><th aria-label="from" />{matrixCols.map((c) => <th key={c.title} title={c.title}>{c.title.slice(0, 8)}</th>)}</tr></thead>
-            <tbody>
-              {matrixRows.map((r) => (
-                <tr key={r.title}><th title={r.title}>{r.title.slice(0, 14)}</th>
-                  {matrixCols.map((c) => (
-                    <td key={c.title} className={cites(r.title, c.title) ? 'mf-cell-on' : ''} aria-label={cites(r.title, c.title) ? 'cites' : 'no'} />
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mf-mono mt-2 text-xs opacity-70">{s.wiki} pages, {s.sources.length} sources</p>
-        </section>
-
-        <section className="mf-dash-card">
-          <h4 className="mf-mono text-sm font-bold">night check 02:00</h4>
-          <ul className="mf-dash-list">
-            {night.map((r) => (
-              <li key={r.label}><span>{r.label}</span>
-                <span className="mf-dash-night"><span className="mf-dash-bar mf-sem-lint"><span style={{ width: `${Math.round((r.value / nightMax) * 100)}%` }} /></span>
-                <b className="mf-mono">{r.value}</b></span></li>
-            ))}
-          </ul>
-          <p className="mf-mono mf-sem-lint mt-2 text-xs font-bold">
-            {localize('com_ui_context_hub_dash_needs_review', { 0: s.contested })}
-          </p>
-        </section>
-      </div>
+      {ticker.length > 0 && (
+        <footer className="nd-ticker" aria-label={localize('com_ui_context_hub_dash_nd_activity')}>
+          <span className="nd-ticker-label">LIVE</span>
+          <div className="nd-ticker-viewport">
+            <div className={`nd-ticker-track${reduced ? ' nd-ticker-still' : ''}`}>
+              {[...ticker, ...ticker].map((t, i) => <span key={i}>{t}</span>)}
+            </div>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

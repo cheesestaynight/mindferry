@@ -4358,5 +4358,22 @@
   "com_ui_context_hub_dash_term_cron": "lint done, {{0}} issues, {{1}} contested waiting for you.",
   "com_ui_context_hub_dash_needs_review": "{{0}} needs your review",
   "com_nav_second_brain": "Second Brain",
-  "com_nav_agent_network": "Agent Network"
+  "com_nav_agent_network": "Agent Network",
+  "com_ui_context_hub_dash_nd_sub": "Your notes, agents and links on one stage. Every number is real.",
+  "com_ui_context_hub_dash_nd_notes": "Notes",
+  "com_ui_context_hub_dash_nd_links": "Links",
+  "com_ui_context_hub_dash_nd_agents": "Agents",
+  "com_ui_context_hub_dash_nd_orphans": "Orphans",
+  "com_ui_context_hub_dash_nd_featured": "Featured note",
+  "com_ui_context_hub_dash_nd_prev": "Previous featured note",
+  "com_ui_context_hub_dash_nd_next": "Next featured note",
+  "com_ui_context_hub_dash_nd_pause": "Pause",
+  "com_ui_context_hub_dash_nd_resume": "Resume",
+  "com_ui_context_hub_dash_nd_hue": "Hue",
+  "com_ui_context_hub_dash_nd_glow": "Glow",
+  "com_ui_context_hub_dash_nd_density": "Density",
+  "com_ui_context_hub_dash_nd_graph": "Graph cards",
+  "com_ui_context_hub_dash_nd_loading": "Loading real data…",
+  "com_ui_context_hub_dash_nd_healthy": "healthy",
+  "com_ui_context_hub_dash_nd_activity": "Recent agent activity"
 }
