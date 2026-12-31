@@ -3432,3 +3432,39 @@ html[data-input-modality='keyboard']
 .nd-task p { font-size: 0.8125rem; line-height: 1.4; margin-bottom: 0.25rem; }
 @media (max-width: 1100px) { .nd-kanban { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .nd-kanban { grid-template-columns: 1fr; } }
+
+/* Agent Network software factory: Neon Dusk Kanban, presentation only. */
+.mf-factory { --mf-ink: 236 234 248; --mf-hairline: var(--nd-line); }
+.mf-factory .text-text-primary { color: var(--nd-text) !important; }
+.mf-factory .text-text-secondary { color: var(--nd-muted) !important; }
+.mf-factory .text-text-tertiary { color: var(--nd-dim) !important; }
+.mf-factory .mf-agent-card, .mf-factory .mf-board-col {
+  background: var(--nd-panel); border: 1px solid var(--nd-line); border-radius: 0;
+  box-shadow: none;
+}
+.mf-factory .mf-agent-card { border-left: 3px solid var(--nd-lav); }
+.mf-factory .mf-agent-card:hover, .mf-factory .mf-task-card:hover { transform: none; border-color: var(--nd-line2); }
+.mf-factory .mf-agent-name { color: var(--nd-text); font-family: "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.02em; }
+.mf-factory-label { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.6875rem; letter-spacing: 0.18em; color: var(--nd-lav2); text-transform: uppercase; }
+.mf-pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; list-style: none; margin: 0; padding: 0; border: 1px solid var(--nd-line); }
+.mf-pipeline li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.65rem 0.85rem; background: var(--nd-panel); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.75rem; letter-spacing: 0.14em; color: var(--nd-muted); }
+.mf-pipeline li + li { border-left: 1px solid var(--nd-line); }
+.mf-pipeline strong { color: var(--nd-lav2); font-size: 1rem; }
+.mf-pipeline .mf-pipe-live { color: var(--nd-pink); box-shadow: inset 0 2px 0 var(--nd-pink2), 0 0 18px rgb(255 46 136 / 0.25); }
+.mf-pipeline .mf-pipe-live strong { color: var(--nd-pink); }
+.mf-factory .mf-task-card { background: #111126; border: 1px solid var(--nd-line); border-radius: 0; cursor: grab; }
+.mf-factory .mf-board-col-needs-you { border-color: var(--nd-pink2); box-shadow: inset 0 2px 0 var(--nd-pink2), 0 0 22px rgb(255 46 136 / 0.18); background: var(--nd-panel); }
+.mf-factory .mf-needs-you { background: rgb(255 46 136 / 0.08); border: 1px solid var(--nd-pink2); border-radius: 0; color: var(--nd-text); }
+.mf-factory input, .mf-factory select, .mf-factory textarea {
+  background: #111126 !important; border: 1px solid var(--nd-line2) !important; color: var(--nd-text) !important; border-radius: 0 !important;
+}
+.mf-factory button { border-radius: 0 !important; }
+.mf-factory .bg-surface-primary, .mf-factory .bg-surface-secondary { background: #111126 !important; }
+.mf-factory :focus-visible { outline: 2px solid var(--nd-pink); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .mf-pipeline { grid-template-columns: repeat(2, 1fr); }
+  .mf-pipeline li { border-top: 1px solid var(--nd-line); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-factory .mf-agent-orb, .mf-factory .mf-status-dot { animation: none !important; }
+}
