@@ -51,7 +51,7 @@ function PaneTitle({ children, count }: { children: string; count?: number }) {
 /** Topic notebooks in a clean three-pane layout: Sources, Chat, Studio.
  *  Summary and answers cite the notebook sources; agent results wait in
  *  Review until approved. Audio overview uses the browser's own voices. */
-export default function HubNotebooks() {
+export default function HubNotebooks({ allowedNoteIds }: { allowedNoteIds?: string[] }) {
   const localize = useLocalize();
   const booksQuery = useHubNotebooksQuery();
   const [topic, setTopic] = useState<string | undefined>(undefined);
@@ -59,7 +59,15 @@ export default function HubNotebooks() {
   const detailQuery = useHubNotebookQuery(topic);
   const askMutation = useAskHubNotebookMutation();
   const detail = detailQuery.data?.notebook;
-  const books = booksQuery.data?.notebooks ?? [];
+  const allowed = allowedNoteIds ? new Set(allowedNoteIds) : undefined;
+  const books = (booksQuery.data?.notebooks ?? [])
+    .map((book) =>
+      allowed
+        ? { ...book, noteIds: book.noteIds.filter((id) => allowed.has(id)) }
+        : book,
+    )
+    .filter((book) => !allowed || book.noteIds.length > 0)
+    .map((book) => ({ ...book, noteCount: allowed ? book.noteIds.length : book.noteCount }));
 
   const playAudio = () => {
     if (!detail || typeof speechSynthesis === 'undefined') {
@@ -137,7 +145,7 @@ export default function HubNotebooks() {
           </div>
           {detail != null && (
             <ol className="mf-nb-sources flex max-h-72 flex-col gap-1 overflow-y-auto pr-1">
-              {detail.sources.map((source, index) => (
+              {detail.sources.filter((source) => !allowed || allowed.has(source.id)).map((source, index) => (
                 <li
                   key={source.id}
                   className="text-text-secondary flex items-start gap-2 rounded-xl px-2 py-1.5 text-xs leading-snug"
