@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Input, Button } from '@librechat/client';
 import { dataService } from 'librechat-data-provider';
-import type { THubAgent, THubAgentTask } from 'librechat-data-provider';
+import type { THubAgent, THubAgentRoom, THubAgentTask } from 'librechat-data-provider';
 import type { Board as BoardColumns, Column } from './model';
 import type { Decision } from './TaskCard';
 import { useHubAgentNetworkMutation } from '~/data-provider';
-import { canDrop, COLUMNS } from './model';
+import { canDrop, COLUMNS, STATUS_LABELS } from './model';
 import { Panel } from '../neon/Panel';
 import { useLocalize } from '~/hooks';
 import TaskCard from './TaskCard';
@@ -14,11 +14,12 @@ import Failed from './Failed';
 type BoardProps = {
   agents: THubAgent[];
   board: BoardColumns;
+  rooms: THubAgentRoom[];
   onDecided: (task: THubAgentTask, decision: Decision) => void;
 };
 
-/** The Kanban: a form that feeds TODO, the four columns, and the rejected strip. */
-export default function Board({ agents, board, onDecided }: BoardProps) {
+/** The Kanban: an INGEST form that feeds TODO, the four columns, and the rejected strip. */
+export default function Board({ agents, board, rooms, onDecided }: BoardProps) {
   const localize = useLocalize();
   const [title, setTitle] = useState('');
   const [assignee, setAssignee] = useState(agents[0]?.id ?? '');
@@ -39,6 +40,7 @@ export default function Board({ agents, board, onDecided }: BoardProps) {
           create.mutate({ title: title.trim(), assignee }, { onSuccess: () => setTitle('') });
         }}
       >
+        <p className="nd-label nd-pink">{localize('com_ui_context_hub_nd_intake')}</p>
         <div className="flex flex-wrap items-end gap-2">
           <label className="nd-field">
             {localize('com_ui_context_hub_agents_task_title')}
@@ -90,7 +92,7 @@ export default function Board({ agents, board, onDecided }: BoardProps) {
               }}
             >
               <Panel
-                title={localize(`com_ui_context_hub_agents_board_${column}`)}
+                title={localize(STATUS_LABELS[column])}
                 count={board[column].length}
                 live={column === 'review' && board.review.length > 0}
                 className="nd-col"
@@ -105,6 +107,7 @@ export default function Board({ agents, board, onDecided }: BoardProps) {
                         key={task.id}
                         task={task}
                         agents={agents}
+                        rooms={rooms}
                         onDecided={onDecided}
                         onDrag={setDragged}
                       />
@@ -123,7 +126,13 @@ export default function Board({ agents, board, onDecided }: BoardProps) {
         >
           <ul className="nd-stack">
             {board.rejected.map((task) => (
-              <TaskCard key={task.id} task={task} agents={agents} onDrag={setDragged} />
+              <TaskCard
+                key={task.id}
+                task={task}
+                agents={agents}
+                rooms={rooms}
+                onDrag={setDragged}
+              />
             ))}
           </ul>
         </Panel>

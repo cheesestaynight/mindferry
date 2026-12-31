@@ -16,20 +16,21 @@ jest.mock('~/data-provider', () => ({
   useHubAgentNetworkQuery: () => mockQuery(),
 }));
 
-const agent = (id: string, name: string, provider: string): THubAgent => ({
+const agent = (id: string, name: string, provider: string, skills: string[] = []): THubAgent => ({
   id,
   name,
   provider,
   role: 'Worker',
   color: '#a78bfa',
   status: 'online',
+  skills,
   sharing: { scope: 'project-updates', canRead: ['kem'], requiresReview: true },
 });
 const AGENTS = [
-  agent('kem', 'Kem', 'Muse'),
-  agent('lyra', 'Lyra', 'Claude Duet'),
-  agent('mimi', 'Mimi', 'Hermes Agent'),
-  agent('openclaw', 'OpenClaw', 'OpenClaw'),
+  agent('kem', 'Kem', 'Muse', ['operations', 'verification']),
+  agent('lyra', 'Lyra', 'Claude Duet', ['code', 'review']),
+  agent('mimi', 'Mimi', 'Hermes Agent', ['vps']),
+  agent('openclaw', 'OpenClaw', 'OpenClaw', ['background']),
 ];
 const task = (
   id: string,
@@ -102,6 +103,7 @@ let updateTask: jest.SpiedFunction<typeof dataService.updateHubAgentTask>;
 let reviewTask: jest.SpiedFunction<typeof dataService.reviewHubAgentTask>;
 let updateAgent: jest.SpiedFunction<typeof dataService.updateHubAgentRules>;
 let addAgent: jest.SpiedFunction<typeof dataService.addHubAgent>;
+let createRoom: jest.SpiedFunction<typeof dataService.createHubAgentRoom>;
 let updateRoom: jest.SpiedFunction<typeof dataService.updateHubAgentRoom>;
 
 const column = (name: string) => within(screen.getByTestId(`column-${name}`));
@@ -114,12 +116,14 @@ describe('HubAgents', () => {
     reviewTask = jest.spyOn(dataService, 'reviewHubAgentTask');
     updateAgent = jest.spyOn(dataService, 'updateHubAgentRules');
     addAgent = jest.spyOn(dataService, 'addHubAgent');
+    createRoom = jest.spyOn(dataService, 'createHubAgentRoom');
     updateRoom = jest.spyOn(dataService, 'updateHubAgentRoom');
     mockQuery.mockReturnValue(network());
     updateTask.mockResolvedValue({ task: TASKS[0] });
     reviewTask.mockResolvedValue({ task: TASKS[1] });
     updateAgent.mockResolvedValue({ agent: AGENTS[0] });
     addAgent.mockResolvedValue({ agent: AGENTS[0] });
+    createRoom.mockResolvedValue({ room: room() });
     updateRoom.mockResolvedValue({ room: room() });
   });
 
@@ -142,11 +146,18 @@ describe('HubAgents', () => {
     expect(stages.getByText('REVIEW').closest('li')).toHaveClass('nd-live');
   });
 
-  it('gives every registered agent one numbered station, and invents none', () => {
+  it('gives every registered agent one numbered station with skills and room tags, and invents none', () => {
+    mockQuery.mockReturnValue(
+      network([task('t1', 'Room work', 'todo', { roomId: 'r1' })], [room()]),
+    );
     render(<HubAgents />);
     expect(screen.getAllByText(/^STATION \d\d$/)).toHaveLength(4);
+    expect(screen.getByText('STATION +')).toBeInTheDocument();
+    expect(station('Kem').getByText('operations')).toBeInTheDocument();
+    expect(station('Kem').getByText('Room: Launch')).toBeInTheDocument();
     expect(station('Lyra').getByText(/Claude Duet/)).toBeInTheDocument();
     expect(station('Mimi').getByText(/Hermes Agent/)).toBeInTheDocument();
+    expect(column('todo').getByText('Room: Launch')).toBeInTheDocument();
   });
 
   it('puts tasks in their columns and keeps rejected work apart', () => {
@@ -220,10 +231,34 @@ describe('HubAgents', () => {
   it('adds an agent with its review gate on', async () => {
     render(<HubAgents />);
     fireEvent.change(screen.getByLabelText('Agent name'), { target: { value: 'New Bot' } });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'QA runner' } });
     fireEvent.submit(screen.getByLabelText('Agent name').closest('form') as HTMLFormElement);
     await waitFor(() =>
       expect(addAgent).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'new-bot', name: 'New Bot', requiresReview: true }),
+        expect.objectContaining({
+          id: 'new-bot',
+          name: 'New Bot',
+          role: 'QA runner',
+          requiresReview: true,
+        }),
+      ),
+    );
+  });
+
+  it('creates a room with selected station members and shows ready stations when empty', async () => {
+    render(<HubAgents />);
+    const roomsPanel = within(screen.getByRole('region', { name: 'Rooms' }));
+    expect(roomsPanel.getByText('@kem')).toBeInTheDocument();
+    expect(roomsPanel.getByText('@openclaw')).toBeInTheDocument();
+    fireEvent.change(roomsPanel.getByLabelText('Room name'), { target: { value: 'Factory Ops' } });
+    fireEvent.click(roomsPanel.getByLabelText('OpenClaw'));
+    fireEvent.submit(roomsPanel.getByLabelText('Room name').closest('form') as HTMLFormElement);
+    await waitFor(() =>
+      expect(createRoom).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Factory Ops',
+          members: ['kem', 'lyra', 'mimi'],
+        }),
       ),
     );
   });

@@ -126,13 +126,20 @@ describe('HubDashboard', () => {
     expect(panel('API').getByText(/\/api\/hub\/mcp$/)).toBeInTheDocument();
   });
 
-  it('draws one spoke for each note card and leads with the most linked note', () => {
+  it('draws centered radial spokes and real wikilink cross-links in the graph hero', () => {
     setup();
-    const cards = within(screen.getByRole('region', { name: 'Knowledge graph' }))
+    const graph = within(screen.getByRole('region', { name: 'Knowledge graph' }));
+    const cards = graph
       .getAllByRole('button', { pressed: undefined })
       .filter((button) => button.classList.contains('nd-card'));
     expect(cards).toHaveLength(3);
-    expect(document.querySelectorAll('.nd-spokes path')).toHaveLength(3);
+    expect(graph.getByText('index.md')).toBeInTheDocument();
+    const coreSpokes = document.querySelectorAll('.nd-spokes [data-spokes="core"] path');
+    expect(coreSpokes).toHaveLength(3);
+    expect(coreSpokes[0]?.getAttribute('d')).toMatch(/^M50 50 /);
+    const crossSpokes = document.querySelectorAll('.nd-spokes [data-spokes="cross"] path');
+    expect(crossSpokes).toHaveLength(2);
+    expect(graph.getByText('2 cross-links')).toBeInTheDocument();
     expect(callout().getByRole('heading')).toHaveTextContent('Alpha');
   });
 
@@ -207,9 +214,14 @@ describe('HubDashboard', () => {
     expect(stage?.style.getPropertyValue('--nd-filter')).toBe('none');
   });
 
-  it('says there are no notes instead of drawing an empty graph', () => {
+  it('keeps the core node and ticker strip present when no notes or tasks exist', () => {
+    mockNetwork.mockReturnValue(loaded({ agents: [], tasks: [] }));
     setup({ notes: [] });
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByText('index.md')).toBeInTheDocument();
     expect(screen.getAllByText('No notes yet.').length).toBeGreaterThan(0);
+    const ticker = within(screen.getByRole('region', { name: 'Recent agent activity' }));
+    expect(ticker.getByText('LATEST')).toBeInTheDocument();
+    expect(ticker.getByText('No tasks or notes recorded yet.')).toBeInTheDocument();
   });
 });

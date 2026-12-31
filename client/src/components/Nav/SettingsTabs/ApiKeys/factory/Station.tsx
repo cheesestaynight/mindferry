@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Input, Button } from '@librechat/client';
 import { dataService } from 'librechat-data-provider';
-import type { THubAgent, THubAgentConnection, THubAgentTask } from 'librechat-data-provider';
+import type {
+  THubAgent,
+  THubAgentRoom,
+  THubAgentTask,
+  THubAgentConnection,
+} from 'librechat-data-provider';
 import type { CSSProperties } from 'react';
 import type { TranslationKeys } from '~/hooks';
 import { useHubAgentNetworkMutation } from '~/data-provider';
@@ -10,6 +15,7 @@ import { useLocalize } from '~/hooks';
 import { agentName } from './model';
 import Profile from './Profile';
 import Failed from './Failed';
+import { cn } from '~/utils';
 
 type Scope = THubAgent['sharing']['scope'];
 
@@ -22,6 +28,7 @@ export const SCOPES: Array<{ scope: Scope; label: TranslationKeys }> = [
 type StationProps = {
   agent: THubAgent;
   agents: THubAgent[];
+  rooms: THubAgentRoom[];
   /** Tasks assigned to this agent. */
   tasks: THubAgentTask[];
   connections: THubAgentConnection[];
@@ -34,6 +41,7 @@ type StationProps = {
 export default function Station({
   agent,
   agents,
+  rooms,
   tasks,
   connections,
   ownerId,
@@ -52,6 +60,8 @@ export default function Station({
   const building = tasks.filter((task) => task.status === 'in_progress');
   const review = tasks.filter((task) => task.status === 'review');
   const waiting = tasks.filter((task) => task.status === 'todo');
+  const memberRooms = rooms.filter((room) => room.members.includes(agent.id));
+  const agentSkills = agent.skills ?? [];
   const current = building[0] ?? review[0];
   const online = agent.status === 'online';
   const isPublic = agent.profile?.visibility === 'public';
@@ -68,7 +78,7 @@ export default function Station({
 
   return (
     <li
-      className="nd-panel nd-station"
+      className={cn('nd-panel nd-station', review.length > 0 && 'nd-station-live')}
       style={{ '--nd-agent': agent.color } as CSSProperties}
       aria-label={agent.name}
     >
@@ -97,7 +107,23 @@ export default function Station({
         </div>
       </div>
       <p className="nd-note">{agent.role}</p>
-      <p aria-live="polite">{now()}</p>
+      {(agentSkills.length > 0 || memberRooms.length > 0) && (
+        <p className="nd-meta">
+          {agentSkills.slice(0, 4).map((skill) => (
+            <span key={skill} className="nd-tag">
+              {skill}
+            </span>
+          ))}
+          {memberRooms.map((room) => (
+            <span key={room.id} className="nd-tag nd-tag-pink">
+              {localize('com_ui_context_hub_nd_room_tag', { 0: room.name })}
+            </span>
+          ))}
+        </p>
+      )}
+      <p className="nd-station-now" aria-live="polite">
+        {now()}
+      </p>
       <p className="nd-meta">
         {online && current != null && <span>{formatStamp(current.updatedAt)}</span>}
         <span>
@@ -107,7 +133,7 @@ export default function Station({
             2: review.length,
           })}
         </span>
-        <span>
+        <span className={cn('nd-tag', gated && 'nd-tag-pink')}>
           {localize(gated ? 'com_ui_context_hub_nd_gate_on' : 'com_ui_context_hub_nd_gate_off')}
         </span>
       </p>

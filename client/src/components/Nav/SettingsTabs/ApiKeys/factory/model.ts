@@ -1,8 +1,22 @@
 import type { THubAgent, THubAgentTask, THubAgentTaskStatus } from 'librechat-data-provider';
+import type { TranslationKeys } from '~/hooks';
 
 /** Kanban columns in order. Rejected tasks have their own strip under the board. */
 export const COLUMNS = ['todo', 'in_progress', 'review', 'done'] as const;
 export type Column = (typeof COLUMNS)[number];
+
+export const STATUS_LABELS: Record<THubAgentTaskStatus, TranslationKeys> = {
+  todo: 'com_ui_context_hub_agents_board_todo',
+  in_progress: 'com_ui_context_hub_agents_board_in_progress',
+  review: 'com_ui_context_hub_agents_board_review',
+  done: 'com_ui_context_hub_agents_board_done',
+  rejected: 'com_ui_context_hub_agents_board_rejected',
+};
+
+export const MOVE_LABELS: Record<'back' | 'next', TranslationKeys> = {
+  back: 'com_ui_context_hub_agents_move_back',
+  next: 'com_ui_context_hub_agents_move_next',
+};
 
 export const NEXT: Partial<Record<THubAgentTaskStatus, Column>> = {
   todo: 'in_progress',
@@ -18,6 +32,22 @@ export type Board = Record<THubAgentTaskStatus, THubAgentTask[]>;
 
 export const STAGES = ['ingest', 'triage', 'build', 'review', 'ship'] as const;
 export type Stage = (typeof STAGES)[number];
+
+export const STAGE_LABELS: Record<Stage, TranslationKeys> = {
+  ingest: 'com_ui_context_hub_nd_stage_ingest',
+  triage: 'com_ui_context_hub_nd_stage_triage',
+  build: 'com_ui_context_hub_nd_stage_build',
+  review: 'com_ui_context_hub_nd_stage_review',
+  ship: 'com_ui_context_hub_nd_stage_ship',
+};
+
+export const STAGE_HINTS: Record<Stage, TranslationKeys> = {
+  ingest: 'com_ui_context_hub_nd_stage_ingest_hint',
+  triage: 'com_ui_context_hub_nd_stage_triage_hint',
+  build: 'com_ui_context_hub_nd_stage_build_hint',
+  review: 'com_ui_context_hub_nd_stage_review_hint',
+  ship: 'com_ui_context_hub_nd_stage_ship_hint',
+};
 
 /** How many tasks each factory stage holds. Ingest counts everything the factory was given. */
 export function stageCounts(board: Board): Record<Stage, number> {

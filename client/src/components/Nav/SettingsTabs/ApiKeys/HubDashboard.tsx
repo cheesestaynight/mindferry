@@ -15,6 +15,7 @@ import {
 import { formatDay, noteTopic, trim } from './neon/format';
 import Theme, { DEFAULT_LOOK } from './neon/Theme';
 import { dashboardStats } from './dashboardStats';
+import { STATUS_LABELS } from './factory/model';
 import { Panel, Rows } from './neon/Panel';
 import { sourceLabel } from './surface';
 import { useLocalize } from '~/hooks';
@@ -132,6 +133,7 @@ export default function HubDashboard({
     }
     return rows.length === 0 ? <p className="nd-note">{empty}</p> : <Rows rows={rows} />;
   };
+
   const open = (tab: DashboardTarget, label: string) => (
     <div className="nd-actions">
       <Button size="sm" variant="outline" onClick={() => onOpen(tab)}>
@@ -140,20 +142,22 @@ export default function HubDashboard({
     </div>
   );
 
-  const tasksByDate = [...tasks].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  const notesByDate = [...wiki].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const latest =
-    tasks.length > 0
-      ? tasksByDate.slice(0, 8).map((task) => ({
-          id: task.id,
-          text: `${nameOf(task.assignee)} · ${trim(task.title, 80)} · ${localize(
-            `com_ui_context_hub_agents_board_${task.status}`,
-          )}`,
-        }))
-      : notesByDate.slice(0, 8).map((note) => ({
-          id: note.id,
-          text: `${trim(note.title, 80)} · ${formatDay(note.createdAt)}`,
-        }));
+  const taskFeed = tasks.map((task) => ({
+    id: `task-${task.id}`,
+    at: Date.parse(task.updatedAt) || 0,
+    text: `${nameOf(task.assignee)} · ${trim(task.title, 72)} · ${localize(
+      STATUS_LABELS[task.status],
+    )}`,
+  }));
+  const noteFeed = wiki.map((note) => ({
+    id: `note-${note.id}`,
+    at: Date.parse(note.createdAt) || 0,
+    text: `${noteTopic(note)} · ${trim(note.title, 72)} · ${formatDay(note.createdAt)}`,
+  }));
+  const latest = [...taskFeed, ...noteFeed]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 10)
+    .map(({ id, text }) => ({ id, text }));
 
   const style = {
     '--nd-glow': String(look.glow / 100),
@@ -173,8 +177,13 @@ export default function HubDashboard({
             {
               label: localize('com_ui_context_hub_dash_nd_agents'),
               value: network.data == null ? '–' : agents.length,
+              live: reviewCount > 0,
             },
-            { label: localize('com_ui_context_hub_dash_nd_orphans'), value: stats.orphans },
+            {
+              label: localize('com_ui_context_hub_dash_nd_orphans'),
+              value: stats.orphans,
+              live: stats.contested > 0,
+            },
           ]}
         />
         <Hero
@@ -192,7 +201,11 @@ export default function HubDashboard({
             )}
             {open('notes', localize('com_ui_context_hub_nd_open_notes'))}
           </Panel>
-          <Panel title={localize('com_ui_context_hub_nd_panel_agents')} live={reviewCount > 0}>
+          <Panel
+            title={localize('com_ui_context_hub_nd_panel_agents')}
+            count={network.data == null ? undefined : agents.length}
+            live={reviewCount > 0}
+          >
             {body(
               network,
               agents.slice(0, PANEL_ROWS).map((agent) => ({
@@ -210,7 +223,10 @@ export default function HubDashboard({
             {open('agents', localize('com_ui_context_hub_nd_open_agents'))}
           </Panel>
           <Theme look={look} onChange={setLook} />
-          <Panel title={localize('com_ui_context_hub_nd_panel_sync')}>
+          <Panel
+            title={localize('com_ui_context_hub_nd_panel_sync')}
+            count={isSyncLoading || isSyncError ? undefined : syncSources.length}
+          >
             {body(
               { isLoading: isSyncLoading, isError: isSyncError },
               syncSources.slice(0, PANEL_ROWS).map((row) => ({
@@ -275,7 +291,10 @@ export default function HubDashboard({
               <p className="nd-note">{localize('com_ui_context_hub_nd_library_off')}</p>
             )}
           </Panel>
-          <Panel title={localize('com_ui_context_hub_nd_panel_notebooks')}>
+          <Panel
+            title={localize('com_ui_context_hub_nd_panel_notebooks')}
+            count={notebooks.data == null ? undefined : (notebooks.data.notebooks ?? []).length}
+          >
             {body(
               notebooks,
               (notebooks.data?.notebooks ?? []).slice(0, PANEL_ROWS).map((book) => ({

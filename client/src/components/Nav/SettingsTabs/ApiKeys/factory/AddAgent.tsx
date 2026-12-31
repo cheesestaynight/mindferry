@@ -10,21 +10,27 @@ import Failed from './Failed';
 const EMPTY = {
   name: '',
   provider: '',
+  role: '',
   connectorType: 'manual',
   endpoint: '',
   scope: 'project-updates',
   requiresReview: true,
 };
 
-/** The last station: registers a new agent, which then gets a station of its own. */
+/** The add-agent station slot: registers a new agent, which then gets a numbered station of its own. */
 export default function AddAgent() {
   const localize = useLocalize();
   const [draft, setDraft] = useState(EMPTY);
   const add = useHubAgentNetworkMutation((agent: typeof EMPTY) =>
     dataService.addHubAgent({
-      ...agent,
       id: agentId(agent.name),
       name: agent.name.trim(),
+      provider: agent.provider.trim() || undefined,
+      role: agent.role.trim() || undefined,
+      connectorType: agent.connectorType,
+      endpoint: agent.endpoint.trim() || undefined,
+      scope: agent.scope,
+      requiresReview: agent.requiresReview,
       canRead: ['kem'],
     }),
   );
@@ -32,6 +38,12 @@ export default function AddAgent() {
 
   return (
     <li className="nd-panel nd-add">
+      <div className="nd-add-head">
+        <span className="nd-tag nd-tag-pink">
+          {localize('com_ui_context_hub_nd_add_station_slot')}
+        </span>
+        <span className="nd-meta">{localize('com_ui_context_hub_nd_add_agent_hint')}</span>
+      </div>
       <details className="nd-more">
         <summary>
           <span aria-hidden="true">+ </span>
@@ -44,53 +56,63 @@ export default function AddAgent() {
             add.mutate(draft, { onSuccess: () => setDraft(EMPTY) });
           }}
         >
-          <label className="nd-field">
-            {localize('com_ui_context_hub_nd_agent_name')}
-            <Input value={draft.name} onChange={(event) => set({ name: event.target.value })} />
-          </label>
-          <label className="nd-field">
-            {localize('com_ui_context_hub_nd_agent_provider')}
-            <Input
-              value={draft.provider}
-              onChange={(event) => set({ provider: event.target.value })}
-            />
-          </label>
-          <label className="nd-field">
-            {localize('com_ui_context_hub_nd_agent_connector')}
-            <select
-              className="nd-select"
-              value={draft.connectorType}
-              onChange={(event) => set({ connectorType: event.target.value })}
-            >
-              <option value="manual">{localize('com_ui_context_hub_nd_connector_manual')}</option>
-              <option value="webhook">{localize('com_ui_context_hub_nd_connector_webhook')}</option>
-              <option value="mcp">MCP</option>
-              <option value="api">API</option>
-            </select>
-          </label>
-          <label className="nd-field">
-            {localize('com_ui_context_hub_nd_agent_endpoint')}
-            <Input
-              type="url"
-              value={draft.endpoint}
-              placeholder="https://"
-              onChange={(event) => set({ endpoint: event.target.value })}
-            />
-          </label>
-          <label className="nd-field">
-            {localize('com_ui_context_hub_nd_sharing')}
-            <select
-              className="nd-select"
-              value={draft.scope}
-              onChange={(event) => set({ scope: event.target.value })}
-            >
-              {SCOPES.map(({ scope, label }) => (
-                <option key={scope} value={scope}>
-                  {localize(label)}
+          <div className="flex flex-wrap gap-2">
+            <label className="nd-field">
+              {localize('com_ui_context_hub_nd_agent_name')}
+              <Input value={draft.name} onChange={(event) => set({ name: event.target.value })} />
+            </label>
+            <label className="nd-field">
+              {localize('com_ui_context_hub_nd_agent_provider')}
+              <Input
+                value={draft.provider}
+                onChange={(event) => set({ provider: event.target.value })}
+              />
+            </label>
+            <label className="nd-field">
+              {localize('com_ui_context_hub_nd_agent_role')}
+              <Input value={draft.role} onChange={(event) => set({ role: event.target.value })} />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <label className="nd-field">
+              {localize('com_ui_context_hub_nd_agent_connector')}
+              <select
+                className="nd-select"
+                value={draft.connectorType}
+                onChange={(event) => set({ connectorType: event.target.value })}
+              >
+                <option value="manual">{localize('com_ui_context_hub_nd_connector_manual')}</option>
+                <option value="webhook">
+                  {localize('com_ui_context_hub_nd_connector_webhook')}
                 </option>
-              ))}
-            </select>
-          </label>
+                <option value="mcp">MCP</option>
+                <option value="api">API</option>
+              </select>
+            </label>
+            <label className="nd-field">
+              {localize('com_ui_context_hub_nd_agent_endpoint')}
+              <Input
+                type="url"
+                value={draft.endpoint}
+                placeholder="https://"
+                onChange={(event) => set({ endpoint: event.target.value })}
+              />
+            </label>
+            <label className="nd-field">
+              {localize('com_ui_context_hub_nd_sharing')}
+              <select
+                className="nd-select"
+                value={draft.scope}
+                onChange={(event) => set({ scope: event.target.value })}
+              >
+                {SCOPES.map(({ scope, label }) => (
+                  <option key={scope} value={scope}>
+                    {localize(label)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <label className="nd-check">
             <input
               type="checkbox"
@@ -99,7 +121,6 @@ export default function AddAgent() {
             />
             {localize('com_ui_context_hub_nd_gate_toggle')}
           </label>
-          <p className="nd-note">{localize('com_ui_context_hub_nd_add_agent_hint')}</p>
           <Failed when={add.isError} />
           <div className="nd-actions">
             <Button
