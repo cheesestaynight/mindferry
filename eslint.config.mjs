@@ -268,6 +268,9 @@ export default [
         'error',
         {
           allow: [
+            // client/src/neon.css, the locked Second Brain stage (docs/second-brain-design.md)
+            'nd',
+            'nd-*',
             // client/src/style.css and the library's component CSS
             'icon-*',
             'hover-button',

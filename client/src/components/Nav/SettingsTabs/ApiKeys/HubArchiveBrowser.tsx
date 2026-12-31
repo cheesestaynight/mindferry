@@ -28,7 +28,7 @@ import {
   surfaceOf,
   taxonomyLabel,
 } from './surface';
-import { useListHubThreadsQuery, useListHubNotesQuery, useCreateHubDailyNoteMutation, useHubSyncStatusQuery, useReviewHubNoteMutation } from '~/data-provider';
+import { useListHubThreadsQuery, useListHubNotesQuery, useCreateHubDailyNoteMutation, useHubAgentNetworkQuery, useHubSyncStatusQuery, useReviewHubNoteMutation } from '~/data-provider';
 import HubGraph from './HubGraph';
 import HubThreadDetail from './HubThreadDetail';
 import HubNoteList from './HubNoteList';
@@ -200,6 +200,7 @@ export default function HubArchiveBrowser({
   );
   const notesQuery = useListHubNotesQuery();
   const syncQuery = useHubSyncStatusQuery();
+  const agentsQuery = useHubAgentNetworkQuery();
   const reviewMutation = useReviewHubNoteMutation();
   const dailyMutation = useCreateHubDailyNoteMutation({
     onSuccess: () => setTab('notes'),
@@ -335,37 +336,39 @@ export default function HubArchiveBrowser({
       >
         <TabsList
           aria-label={localize('com_ui_context_hub_browse_tabs_label')}
-          className="bg-surface-secondary grid w-full grid-cols-8 rounded-2xl p-1"
+          className="bg-surface-secondary flex w-full justify-start overflow-x-auto rounded-2xl p-1 lg:grid lg:grid-cols-8"
         >
-          <TabsTrigger value="dashboard" className="mf-tab mf-tab-dashboard min-w-0">
+          <TabsTrigger value="dashboard" className="mf-tab mf-tab-dashboard shrink-0 lg:min-w-0">
             {localize('com_ui_context_hub_browse_tab_dashboard')}
           </TabsTrigger>
-          <TabsTrigger value="chats" className="mf-tab mf-tab-chats min-w-0">
+          <TabsTrigger value="chats" className="mf-tab mf-tab-chats shrink-0 lg:min-w-0">
             {localize('com_ui_context_hub_browse_tab_chats', { 0: threadCount })}
           </TabsTrigger>
-          <TabsTrigger value="notes" className="mf-tab mf-tab-notes min-w-0">
+          <TabsTrigger value="notes" className="mf-tab mf-tab-notes shrink-0 lg:min-w-0">
             {localize('com_ui_context_hub_browse_tab_notes', { 0: notes.length })}
           </TabsTrigger>
-          <TabsTrigger value="notebooks" className="mf-tab mf-tab-notebooks min-w-0">
+          <TabsTrigger value="notebooks" className="mf-tab mf-tab-notebooks shrink-0 lg:min-w-0">
             {localize('com_ui_context_hub_browse_tab_notebooks')}
           </TabsTrigger>
-          <TabsTrigger value="agents" className="mf-tab mf-tab-agents min-w-0">
-            {localize('com_ui_context_hub_browse_tab_agents', { 0: 5 })}
+          <TabsTrigger value="agents" className="mf-tab mf-tab-agents shrink-0 lg:min-w-0">
+            {localize('com_ui_context_hub_browse_tab_agents', {
+              0: agentsQuery.data?.agents.length ?? '–',
+            })}
           </TabsTrigger>
-          <TabsTrigger value="graph" className="mf-tab mf-tab-graph min-w-0">
+          <TabsTrigger value="graph" className="mf-tab mf-tab-graph shrink-0 lg:min-w-0">
             {localize('com_ui_context_hub_browse_tab_graph')}
           </TabsTrigger>
-          <TabsTrigger value="review" className="mf-tab mf-tab-review min-w-0">
+          <TabsTrigger value="review" className="mf-tab mf-tab-review shrink-0 lg:min-w-0">
             {localize('com_ui_context_hub_browse_tab_review', { 0: proposed.length })}
           </TabsTrigger>
-          <TabsTrigger value="sync" className="mf-tab mf-tab-sync min-w-0">
+          <TabsTrigger value="sync" className="mf-tab mf-tab-sync shrink-0 lg:min-w-0">
             {localize('com_ui_context_hub_browse_tab_sync')}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="dashboard" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <HubDashboard notes={allNotes} syncSources={syncQuery.data?.sources ?? []}
             threadCount={threadCount} isLoading={notesQuery.isLoading} isError={notesQuery.isError}
-            onOpenReview={() => setTab('review')} onOpenGraph={() => setTab('graph')} />
+            isSyncLoading={syncQuery.isLoading} isSyncError={syncQuery.isError} onOpen={setTab} />
         </TabsContent>
         <TabsContent value="chats" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <ThreadsSection
