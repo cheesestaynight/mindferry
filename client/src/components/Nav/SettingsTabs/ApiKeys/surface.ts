@@ -10,11 +10,40 @@ export const SURFACE_LABEL_KEYS: Record<THubSurface, TranslationKeys> = {
   other: 'com_ui_context_hub_surface_other',
 };
 
-/** A thread archived before surfaces were recorded, or imported from an export, is a chat. */
-export const surfaceOf = (surface?: THubSurface): THubSurface => surface ?? 'chat';
+/**
+ * Notes archived before surfaces were recorded carry only their origin
+ * `source`, so derive the surface from it: Claude Code notes are Code,
+ * agent-ops notes are Agent, MOC/imported notes are Other, and the chat
+ * clients (Muse, Claude.ai, ChatGPT, Gemini, MindFerry) are Chat. A row
+ * with neither surface nor source is a legacy chat.
+ */
+const SOURCE_SURFACES: Record<string, THubSurface> = {
+  'claude-code': 'code',
+  codex: 'code',
+  cursor: 'code',
+  vscode: 'code',
+  'agent-ops': 'agent',
+  'agent-network': 'agent',
+  hermes: 'agent',
+  openclaw: 'agent',
+  muse: 'chat',
+  'claude-ai': 'chat',
+  chatgpt: 'chat',
+  gemini: 'chat',
+  mindferry: 'chat',
+  moc: 'other',
+  notion: 'other',
+  other: 'other',
+};
 
-export const matchesSurface = (surface: THubSurface | undefined, filter?: THubSurface): boolean =>
-  filter === undefined || surfaceOf(surface) === filter;
+export const surfaceOf = (surface?: THubSurface, source?: string): THubSurface =>
+  surface ?? (source ? (SOURCE_SURFACES[source] ?? 'other') : 'chat');
+
+export const matchesSurface = (
+  surface: THubSurface | undefined,
+  filter?: THubSurface,
+  source?: string,
+): boolean => filter === undefined || surfaceOf(surface, source) === filter;
 
 /** Display names for known archive sources; an unknown source shows as recorded. */
 const SOURCE_LABELS: Record<string, string> = {
@@ -25,6 +54,7 @@ const SOURCE_LABELS: Record<string, string> = {
   mindferry: 'MindFerry',
   chatgpt: 'ChatGPT',
   gemini: 'Gemini',
+  moc: 'moc',
   other: 'Other',
 };
 
