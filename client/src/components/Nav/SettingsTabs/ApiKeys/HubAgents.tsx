@@ -5,7 +5,9 @@ import type { THubAgent, THubAgentConnection, THubAgentRoom, THubAgentTask, THub
 import { useHubAgentNetworkQuery, useHubAgentNetworkMutation } from '~/data-provider';
 import { useLocalize } from '~/hooks';
 
-const COLUMNS: THubAgentTaskStatus[] = ['todo', 'in_progress', 'review', 'done', 'rejected'];
+const COLUMNS: THubAgentTaskStatus[] = ['todo', 'in_progress', 'review', 'done'];
+const NEXT: Partial<Record<THubAgentTaskStatus, THubAgentTaskStatus>> = { todo: 'in_progress', in_progress: 'review', rejected: 'todo' };
+const PREV: Partial<Record<THubAgentTaskStatus, THubAgentTaskStatus>> = { in_progress: 'todo', done: 'review' };
 const SCOPE_KEYS: Record<THubAgent['sharing']['scope'], string> = {
   'project-updates': 'com_ui_context_hub_agents_scope_project',
   full: 'com_ui_context_hub_agents_scope_full',
@@ -96,8 +98,8 @@ function ProfileModal({ agent, ownerId, connections, onClose }: {
   );
 }
 
-function AgentCard({ agent, agents, tasks, ownerId, connections }: {
-  agent: THubAgent; agents: THubAgent[]; tasks: THubAgentTask[]; ownerId: string; connections: THubAgentConnection[];
+function AgentCard({ agent, agents, tasks, ownerId, connections, station }: {
+  agent: THubAgent; agents: THubAgent[]; tasks: THubAgentTask[]; ownerId: string; connections: THubAgentConnection[]; station: number;
 }) {
   const localize = useLocalize();
   const [showProfile, setShowProfile] = useState(false);
@@ -120,7 +122,8 @@ function AgentCard({ agent, agents, tasks, ownerId, connections }: {
   const p = agent.profile;
   const count = connections.filter((c) => c.agentId === agent.id).length;
   return (
-    <li className="mf-agent-card flex flex-col gap-3 p-5" style={{ borderLeftColor: agent.color }}>
+    <li className="mf-agent-card mf-station flex flex-col gap-3 p-5" style={{ borderLeftColor: agent.color }}>
+      <span className="mf-factory-label">{localize('com_ui_context_hub_agents_station', { 0: String(station + 1).padStart(2, '0') })} · {agent.status}</span>
       <span className="flex items-center gap-3">
         <span aria-hidden="true" className={`mf-agent-orb relative shrink-0 ${paused ? 'mf-agent-orb-paused' : ''}`} style={{ '--mf-orb': agent.color } as React.CSSProperties}>
           {agent.name.slice(0, 1)}
@@ -234,7 +237,7 @@ function TaskCard({ task, agents, onReview }: { task: THubAgentTask; agents: THu
   };
   const swipeable = task.status === 'review' && !busy && !flying;
   return (
-    <li className={`mf-task-card relative flex flex-col gap-1.5 p-3 ${task.status === 'review' ? 'mf-swipe-card' : ''}`}
+    <li draggable={task.status !== 'review'} onDragStart={(e) => { e.dataTransfer.setData('text/plain', task.id); e.dataTransfer.effectAllowed = 'move'; }} className={`mf-task-card relative flex flex-col gap-1.5 p-3 ${task.status === 'review' ? 'mf-swipe-card' : ''}`}
       style={task.status === 'review' ? {
         transform: flying
           ? `translateX(${flying === 'approve' ? 120 : -120}%) rotate(${flying === 'approve' ? 6 : -6}deg)`
@@ -261,7 +264,7 @@ function TaskCard({ task, agents, onReview }: { task: THubAgentTask; agents: THu
       )}
       <span className="text-text-primary text-sm font-medium">{task.title}</span>
       <span className="mf-mono text-text-tertiary">
-        {nameOf(task.assignee)} · {task.id.slice(0, 8)} · {stamp(task.updatedAt)}
+        {nameOf(task.assignee)}{agents.find((a) => a.id === task.assignee)?.provider ? ` / ${agents.find((a) => a.id === task.assignee)?.provider}` : ''} · {stamp(task.updatedAt)} · {localize('com_ui_context_hub_agents_evidence_count', { 0: String(task.evidence.length) })}
       </span>
       {task.detail && <span className="text-text-secondary line-clamp-3 text-xs">{task.detail}</span>}
       {task.handoffs.length > 0 && (
@@ -334,6 +337,12 @@ function TaskCard({ task, agents, onReview }: { task: THubAgentTask; agents: THu
           </span>
           <span className="text-text-tertiary text-xs">{localize('com_ui_context_hub_agents_swipe_hint')}</span>
         </>
+      )}
+      {(PREV[task.status] || NEXT[task.status]) && (
+        <span className="flex gap-1">
+          {PREV[task.status] && <Button size="sm" variant="outline" disabled={busy} aria-label={`${localize('com_ui_context_hub_agents_move_back')} ${task.title}`} onClick={() => update.mutate({ status: PREV[task.status] })}>{'←'} {localize(`com_ui_context_hub_agents_board_${PREV[task.status]}`)}</Button>}
+          {NEXT[task.status] && <Button size="sm" variant="outline" disabled={busy} aria-label={`${localize('com_ui_context_hub_agents_move_next')} ${task.title}`} onClick={() => update.mutate({ status: NEXT[task.status] })}>{localize(`com_ui_context_hub_agents_board_${NEXT[task.status]}`)} {'→'}</Button>}
+        </span>
       )}
     </li>
   );
@@ -496,6 +505,8 @@ export default function HubAgents() {
     dataService.createHubAgentRoom({ name: vars.name, project: vars.project || vars.name,
       leadAgentId: vars.leadAgentId, members: (query.data?.agents ?? []).map((a) => a.id),
       tokenBudget: Number(vars.tokenBudget) || undefined, maxRounds: Number(vars.maxRounds) || undefined }));
+  const moveTask = useHubAgentNetworkMutation((vars: { id: string; status: THubAgentTaskStatus }) =>
+    dataService.updateHubAgentTask(vars.id, { status: vars.status }));
   const undo = useHubAgentNetworkMutation((taskId: string) =>
     dataService.updateHubAgentTask(taskId, { status: 'review' }));
   if (query.isLoading) {
@@ -514,8 +525,30 @@ export default function HubAgents() {
     ...(t.review ? [{ at: t.review.at, text: localize('com_ui_context_hub_agents_activity_review', { 0: localize(t.review.decision === 'approve' ? 'com_ui_context_hub_agents_activity_approved' : 'com_ui_context_hub_agents_activity_rejected'), 1: t.title }) }] : []),
   ]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
   return (
-    <div className="mf-rise mf-agents-paper flex flex-col gap-4">
-      <p className="text-text-secondary text-xs">{localize('com_ui_context_hub_agents_hint')}</p>
+    <div className="mf-rise nd mf-factory flex flex-col gap-4">
+      <header className="nd-header">
+        <div>
+          <h2 className="nd-brand">AGENT <span>/</span> FACTORY</h2>
+          <p className="nd-sub">{localize('com_ui_context_hub_agents_hint')}</p>
+        </div>
+        <dl className="nd-stats">
+          <div><dt>{localize('com_ui_context_hub_agents_stat_agents')}</dt><dd>{agents.length}</dd></div>
+          <div><dt>{localize('com_ui_context_hub_agents_stat_tasks')}</dt><dd>{tasks.length}</dd></div>
+          <div><dt>{localize('com_ui_context_hub_agents_board_review')}</dt><dd>{board.review.length}</dd></div>
+          <div><dt>{localize('com_ui_context_hub_agents_board_done')}</dt><dd>{board.done.length}</dd></div>
+        </dl>
+      </header>
+      <div className="nd-rule" aria-hidden="true" />
+      <ol className="mf-pipeline" aria-label={localize('com_ui_context_hub_agents_pipeline')}>
+        {[
+          ['INGEST', tasks.length], ['TRIAGE', board.todo.length], ['BUILD', board.in_progress.length],
+          ['REVIEW', board.review.length], ['SHIP', board.done.length],
+        ].map(([label, count]) => (
+          <li key={label} className={label === 'REVIEW' && board.review.length > 0 ? 'mf-pipe-live' : ''}>
+            <span>{label}</span><strong>{count}</strong>
+          </li>
+        ))}
+      </ol>
       {lastDecision && (
         <p className="mf-needs-you flex flex-wrap items-center gap-3 px-4 py-3 text-sm" role="status">
           <span>{localize(lastDecision.decision === 'approve'
@@ -536,7 +569,7 @@ export default function HubAgents() {
         </p>
       )}
       <ul className="mf-stagger grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-        {agents.map((agent) => <AgentCard key={agent.id} agent={agent} agents={agents} tasks={tasks} ownerId={ownerId} connections={connections ?? []} />)}
+        {agents.map((agent, i) => <AgentCard key={agent.id} agent={agent} agents={agents} tasks={tasks} ownerId={ownerId} connections={connections ?? []} station={i} />)}
       </ul>
       <section aria-label={localize('com_ui_context_hub_agents_rooms')} className="flex flex-col gap-3">
         <h3 className="mf-display text-text-primary text-lg font-semibold">{localize('com_ui_context_hub_agents_rooms')}</h3>
@@ -607,9 +640,11 @@ export default function HubAgents() {
           {localize('com_ui_context_hub_agents_new_task')}
         </Button>
       </form>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div className="mf-kanban grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {COLUMNS.map((column) => (
           <section key={column} id={column === 'review' ? 'mf-agents-review' : undefined}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const t = tasks.find((x) => x.id === id); if (t && t.status !== column && t.status !== 'review' && column !== 'done') moveTask.mutate({ id, status: column }); }}
             aria-label={localize(`com_ui_context_hub_agents_board_${column}`)}
             className={`mf-board-col flex flex-col gap-2 p-3 ${column === 'review' && board[column].length > 0 ? 'mf-board-col-needs-you' : ''}`}>
             <h3 className={`${column === 'review' ? 'mf-display text-base' : 'text-sm'} text-text-primary font-semibold`}>
@@ -626,6 +661,14 @@ export default function HubAgents() {
           </section>
         ))}
       </div>
+      {board.rejected.length > 0 && (
+        <section aria-label={localize('com_ui_context_hub_agents_board_rejected')} className="mf-board-col p-3">
+          <h3 className="mf-factory-label">{localize('com_ui_context_hub_agents_board_rejected')} {board.rejected.length}</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {board.rejected.map((task) => <TaskCard key={task.id} task={task} agents={agents} />)}
+          </ul>
+        </section>
+      )}
       <section aria-label={localize('com_ui_context_hub_agents_activity')} className="mf-activity pt-3">
         <h3 className="mf-display text-text-primary text-lg font-semibold">{localize('com_ui_context_hub_agents_activity')}</h3>
         {activity.length === 0 ? (
