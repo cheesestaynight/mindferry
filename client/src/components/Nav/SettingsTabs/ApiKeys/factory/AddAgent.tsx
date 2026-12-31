@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { Input, Button } from '@librechat/client';
+import { dataService } from 'librechat-data-provider';
+import { useHubAgentNetworkMutation } from '~/data-provider';
+import { useLocalize } from '~/hooks';
+import { SCOPES } from './Station';
+import { agentId } from './model';
+import Failed from './Failed';
+
+const EMPTY = {
+  name: '',
+  provider: '',
+  connectorType: 'manual',
+  endpoint: '',
+  scope: 'project-updates',
+  requiresReview: true,
+};
+
+/** The last station: registers a new agent, which then gets a station of its own. */
+export default function AddAgent() {
+  const localize = useLocalize();
+  const [draft, setDraft] = useState(EMPTY);
+  const add = useHubAgentNetworkMutation((agent: typeof EMPTY) =>
+    dataService.addHubAgent({
+      ...agent,
+      id: agentId(agent.name),
+      name: agent.name.trim(),
+      canRead: ['kem'],
+    }),
+  );
+  const set = (patch: Partial<typeof EMPTY>) => setDraft((current) => ({ ...current, ...patch }));
+
+  return (
+    <li className="nd-panel nd-add">
+      <details className="nd-more">
+        <summary>
+          <span aria-hidden="true">+ </span>
+          {localize('com_ui_context_hub_nd_add_agent')}
+        </summary>
+        <form
+          className="nd-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            add.mutate(draft, { onSuccess: () => setDraft(EMPTY) });
+          }}
+        >
+          <label className="nd-field">
+            {localize('com_ui_context_hub_nd_agent_name')}
+            <Input value={draft.name} onChange={(event) => set({ name: event.target.value })} />
+          </label>
+          <label className="nd-field">
+            {localize('com_ui_context_hub_nd_agent_provider')}
+            <Input
+              value={draft.provider}
+              onChange={(event) => set({ provider: event.target.value })}
+            />
+          </label>
+          <label className="nd-field">
+            {localize('com_ui_context_hub_nd_agent_connector')}
+            <select
+              className="nd-select"
+              value={draft.connectorType}
+              onChange={(event) => set({ connectorType: event.target.value })}
+            >
+              <option value="manual">{localize('com_ui_context_hub_nd_connector_manual')}</option>
+              <option value="webhook">{localize('com_ui_context_hub_nd_connector_webhook')}</option>
+              <option value="mcp">MCP</option>
+              <option value="api">API</option>
+            </select>
+          </label>
+          <label className="nd-field">
+            {localize('com_ui_context_hub_nd_agent_endpoint')}
+            <Input
+              type="url"
+              value={draft.endpoint}
+              placeholder="https://"
+              onChange={(event) => set({ endpoint: event.target.value })}
+            />
+          </label>
+          <label className="nd-field">
+            {localize('com_ui_context_hub_nd_sharing')}
+            <select
+              className="nd-select"
+              value={draft.scope}
+              onChange={(event) => set({ scope: event.target.value })}
+            >
+              {SCOPES.map(({ scope, label }) => (
+                <option key={scope} value={scope}>
+                  {localize(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="nd-check">
+            <input
+              type="checkbox"
+              checked={draft.requiresReview}
+              onChange={(event) => set({ requiresReview: event.target.checked })}
+            />
+            {localize('com_ui_context_hub_nd_gate_toggle')}
+          </label>
+          <p className="nd-note">{localize('com_ui_context_hub_nd_add_agent_hint')}</p>
+          <Failed when={add.isError} />
+          <div className="nd-actions">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={add.isLoading || agentId(draft.name).length === 0}
+            >
+              {localize('com_ui_context_hub_nd_add_agent')}
+            </Button>
+          </div>
+        </form>
+      </details>
+    </li>
+  );
+}

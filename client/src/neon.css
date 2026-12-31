@@ -1,0 +1,660 @@
+/* Neon Dusk: the stage shared by the Second Brain dashboard and the Agent Network.
+ * The contract is docs/second-brain-design.md, and neon.spec.ts holds the tokens to it.
+ *
+ * This is its own stylesheet, not a theme, because the look is locked for these two tabs whatever
+ * theme the app runs. It re-points the shared semantic roles on its own root, so the library's
+ * Button and Input render in it unchanged. */
+.nd {
+  --nd-bg: #05050e;
+  --nd-bg2: #0a0a14;
+  --nd-panel: #0d0d1c;
+  --nd-line: #262640;
+  --nd-pink: #ff5da2;
+  --nd-pink2: #ff2e88;
+  --nd-lav: #a78bfa;
+  --nd-lav2: #c4b5fd;
+  --nd-text: #eceaf8;
+  --nd-muted: #a5a2c4;
+  --nd-dim: #8d8ab0;
+  --nd-edge: #5b5b8c;
+  --nd-glow: 0.7;
+  --nd-pad: 1rem;
+  --nd-font: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* The same palette as the R G B triplets the semantic roles hold. */
+  --text-primary: 236 234 248;
+  --text-secondary: 165 162 196;
+  --text-tertiary: 141 138 176;
+  --text-inverted: 5 5 14;
+  --surface-primary: 13 13 28;
+  --surface-secondary: 10 10 20;
+  --surface-hover: 38 38 64;
+  --surface-pressed: 38 38 64;
+  --border-light: 91 91 140;
+  --border-control: 91 91 140;
+  --field-fill: 10 10 20;
+  --field-text: 236 234 248;
+  --focus-control: 255 93 162;
+  --button-primary: 255 46 136;
+  --button-primary-hover: 255 93 162;
+
+  container: nd / inline-size;
+  color-scheme: dark;
+  color: var(--nd-text);
+  font-family: var(--nd-font);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  background: var(--nd-bg);
+  border: 1px solid var(--nd-line);
+  filter: var(--nd-filter, none);
+}
+.nd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  background:
+    radial-gradient(60rem 26rem at 50% -8%, rgb(167 139 250 / 0.16), transparent 62%),
+    linear-gradient(180deg, var(--nd-bg2), var(--nd-bg));
+}
+.nd :is(button, a, input, select, textarea) {
+  border-radius: 0;
+  font-family: inherit;
+}
+.nd :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--nd-pink);
+  outline-offset: 2px;
+}
+.nd :is(p, h2, h3, h4, li, dd, span) {
+  overflow-wrap: anywhere;
+}
+
+/* Header */
+.nd-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: 0.9rem;
+  border-bottom: 2px solid;
+  border-image: linear-gradient(90deg, var(--nd-pink2), var(--nd-lav), transparent) 1;
+}
+.nd-brand {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+}
+.nd-brand span {
+  color: var(--nd-pink);
+}
+.nd-sub {
+  max-width: 62ch;
+  color: var(--nd-muted);
+}
+.nd-stats {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 1.5rem;
+}
+.nd-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.nd-stats dd {
+  color: var(--nd-lav2);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.nd-label,
+.nd-stats dt {
+  color: var(--nd-dim);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Panels and rows */
+.nd-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: var(--nd-pad);
+  background: var(--nd-panel);
+  border: 1px solid var(--nd-line);
+}
+.nd-live {
+  border-color: var(--nd-pink2);
+  box-shadow: 0 0 calc(22px * var(--nd-glow)) rgb(255 46 136 / 0.3);
+}
+.nd-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--nd-lav2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nd-head::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--nd-lav);
+  box-shadow: 0 0 calc(10px * var(--nd-glow)) var(--nd-lav);
+  content: '';
+}
+.nd-live > .nd-head::before {
+  background: var(--nd-pink2);
+  box-shadow: 0 0 calc(12px * var(--nd-glow)) var(--nd-pink2);
+}
+.nd-head b {
+  margin-left: auto;
+  color: var(--nd-text);
+  letter-spacing: 0;
+}
+.nd-rows li {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.3rem 0;
+  color: var(--nd-muted);
+  border-bottom: 1px solid var(--nd-line);
+}
+.nd-rows li:last-child {
+  border-bottom: 0;
+}
+.nd-rows b {
+  flex-shrink: 0;
+  max-width: 55%;
+  color: var(--nd-text);
+  font-weight: 600;
+  text-align: right;
+}
+.nd-note {
+  color: var(--nd-muted);
+}
+.nd-pink {
+  color: var(--nd-pink);
+}
+.nd-tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.55rem;
+  overflow: hidden;
+  color: var(--nd-lav2);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--nd-lav);
+  border-radius: 999px;
+}
+.nd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  align-items: center;
+  color: var(--nd-dim);
+  font-size: 0.75rem;
+}
+.nd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.nd-panel > .nd-actions:last-child {
+  margin-top: auto;
+}
+.nd-code {
+  color: var(--nd-muted);
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Graph hero. The columns carry no gap, so the spokes' viewBox matches them: cards end at 27 and
+ * start at 73, and the core sits at (50, 14). Hero.tsx draws to the same numbers. */
+.nd-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem;
+  background:
+    radial-gradient(rgb(196 181 253 / 0.13) 0.7px, transparent 0.8px) 0 0 / 24px 24px,
+    var(--nd-panel);
+  border: 1px solid var(--nd-line);
+}
+.nd-spokes {
+  display: none;
+}
+.nd-spokes path {
+  fill: none;
+  stroke: var(--nd-lav);
+  stroke-dasharray: 3 6;
+  stroke-width: 1;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+  animation: nd-flow 2.6s linear infinite;
+}
+.nd-spokes .nd-spoke-on {
+  stroke: var(--nd-pink);
+  stroke-width: 1.5;
+  opacity: 1;
+}
+.nd-center {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: center;
+  min-width: 0;
+}
+.nd-core {
+  display: flex;
+  flex-direction: column;
+  gap: 1.3rem;
+  align-items: center;
+  padding-top: 1.2rem;
+  color: var(--nd-lav2);
+  letter-spacing: 0.1em;
+}
+.nd-crystal {
+  width: 3.4rem;
+  height: 3.4rem;
+  background: linear-gradient(135deg, #fff, var(--nd-lav2) 35%, var(--nd-lav) 65%, var(--nd-pink2));
+  box-shadow:
+    0 0 calc(46px * var(--nd-glow)) rgb(167 139 250 / 0.85),
+    0 0 calc(90px * var(--nd-glow)) rgb(255 46 136 / 0.4);
+  transform: rotate(45deg);
+  animation: nd-breathe 4.5s ease-in-out infinite;
+}
+.nd-cards {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.nd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  background: var(--nd-panel);
+  border: 1px solid var(--nd-edge);
+  box-shadow: 0 0 calc(16px * var(--nd-glow)) rgb(167 139 250 / 0.2);
+  transition: border-color 160ms ease;
+}
+.nd-card:hover {
+  border-color: var(--nd-lav2);
+}
+.nd-card[aria-pressed='true'] {
+  border-color: var(--nd-lav2);
+  box-shadow: inset 3px 0 0 var(--nd-lav2);
+}
+.nd-card strong,
+.nd-featured h3 {
+  font-weight: 700;
+  line-height: 1.35;
+}
+.nd-featured {
+  width: 100%;
+  max-width: 30rem;
+  border-color: var(--nd-edge);
+  border-top: 3px solid var(--nd-pink2);
+  box-shadow: 0 0 calc(26px * var(--nd-glow)) rgb(255 46 136 / 0.28);
+}
+.nd-featured h3 {
+  font-size: 1rem;
+}
+
+/* Ticker */
+.nd-ticker {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.4rem 0.75rem;
+  background: var(--nd-panel);
+  border: 1px solid var(--nd-line);
+}
+.nd-ticker-view {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.nd-ticker-track {
+  display: flex;
+  width: max-content;
+  color: var(--nd-muted);
+  white-space: nowrap;
+  animation: nd-ticker 48s linear infinite;
+}
+.nd-ticker-track li {
+  padding-right: 2.5rem;
+}
+.nd-ticker:hover .nd-ticker-track {
+  animation-play-state: paused;
+}
+.nd-ticker-still .nd-ticker-view {
+  overflow-x: auto;
+}
+.nd-ticker-still .nd-ticker-track {
+  animation: none;
+}
+
+/* Theme sliders */
+.nd-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  color: var(--nd-muted);
+}
+.nd-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1.5rem;
+  accent-color: var(--nd-pink2);
+}
+
+/* Factory */
+.nd-pipeline {
+  display: grid;
+  gap: 0.5rem;
+}
+.nd-pipeline li {
+  position: relative;
+  display: flex;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--nd-panel);
+  border: 1px solid var(--nd-line);
+}
+.nd-pipeline li.nd-live {
+  border-color: var(--nd-pink2);
+}
+.nd-pipeline h3 {
+  color: var(--nd-lav2);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.nd-pipeline strong {
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+.nd-pipeline .nd-live :is(h3, strong) {
+  color: var(--nd-pink);
+}
+.nd-stations {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+.nd-stations > .nd-add {
+  grid-column: 1 / -1;
+}
+.nd-station {
+  border-left: 3px solid var(--nd-agent, var(--nd-lav));
+}
+.nd-rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+.nd-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--nd-agent, var(--nd-lav)) 45%, var(--nd-panel));
+  border: 1px solid var(--nd-edge);
+}
+.nd-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.nd-status::before {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border: 1px solid var(--nd-dim);
+  content: '';
+}
+.nd-status[data-on='true'] {
+  color: var(--nd-lav2);
+}
+.nd-status[data-on='true']::before {
+  background: var(--nd-lav);
+  border-color: var(--nd-lav2);
+  box-shadow: 0 0 calc(10px * var(--nd-glow)) var(--nd-lav);
+}
+.nd-more > summary {
+  width: fit-content;
+  color: var(--nd-lav2);
+  cursor: pointer;
+}
+.nd-more[open] > summary {
+  margin-bottom: 0.6rem;
+}
+.nd-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.nd-field {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  color: var(--nd-muted);
+}
+.nd-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--nd-muted);
+}
+.nd-check input {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--nd-pink2);
+}
+.nd-select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.875rem;
+  color: var(--nd-text);
+  appearance: auto;
+  background: var(--nd-bg2);
+  border: 1px solid var(--nd-edge);
+}
+.nd-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+.nd-col {
+  background: var(--nd-bg2);
+}
+.nd-col[data-drop='true'] {
+  border-color: var(--nd-lav2);
+  border-style: dashed;
+}
+.nd-task {
+  position: relative;
+  padding: 0.7rem;
+  background: var(--nd-panel);
+  border: 1px solid var(--nd-line);
+  border-left: 3px solid var(--nd-lav);
+}
+.nd-task[draggable='true'] {
+  cursor: grab;
+}
+.nd-task-review {
+  border-left-color: var(--nd-pink2);
+  touch-action: pan-y;
+}
+.nd-meter {
+  height: 0.5rem;
+  background: var(--nd-bg2);
+  border: 1px solid var(--nd-edge);
+}
+.nd-meter span {
+  display: block;
+  height: 100%;
+  background: var(--nd-lav);
+}
+.nd-meter-ask span {
+  background: var(--nd-pink2);
+}
+.nd-log {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+@container nd (min-width: 520px) {
+  .nd-cards,
+  .nd-panels,
+  .nd-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nd-pipeline {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .nd-pipeline li {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+}
+@container nd (max-width: 519px) {
+  .nd-stats {
+    gap: 1rem;
+  }
+  .nd-stats dt {
+    letter-spacing: 0;
+  }
+  .nd-stats dd {
+    font-size: 1.25rem;
+  }
+}
+@container nd (min-width: 860px) {
+  .nd-hero {
+    grid-template-columns: 27fr 46fr 27fr;
+    gap: 0;
+    padding: 0;
+  }
+  .nd-spokes {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .nd-center {
+    position: relative;
+    grid-row: 1;
+    grid-column: 2;
+    justify-content: center;
+    min-height: 30rem;
+    padding: 11rem 2.2rem 1.2rem;
+  }
+  .nd-center > button {
+    background: var(--nd-panel);
+  }
+  .nd-core {
+    position: absolute;
+    top: 14%;
+    left: 50%;
+    padding: 0;
+    transform: translate(-50%, -1.7rem);
+  }
+  .nd-cards {
+    position: relative;
+    grid-row: 1;
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 0;
+    align-items: center;
+  }
+  .nd-cards li {
+    padding: 0.4rem 0 0.4rem 0.9rem;
+  }
+  .nd-cards + .nd-cards {
+    grid-column: 3;
+  }
+  .nd-cards + .nd-cards li {
+    padding: 0.4rem 0.9rem 0.4rem 0;
+  }
+  .nd-panels,
+  .nd-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nd-pipeline {
+    gap: 1.6rem;
+  }
+  .nd-pipeline li + li::before {
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: 1.6rem;
+    text-align: center;
+    color: var(--nd-dim);
+    content: '→' / '';
+    transform: translateY(-50%);
+  }
+}
+.nd-panels {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@keyframes nd-flow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+@keyframes nd-breathe {
+  50% {
+    transform: rotate(45deg) scale(1.07);
+  }
+}
+@keyframes nd-ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd-spokes path,
+  .nd-crystal {
+    animation: none;
+  }
+  .nd-card,
+  .nd-task {
+    transition: none;
+  }
+}
