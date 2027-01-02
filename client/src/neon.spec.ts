@@ -32,6 +32,31 @@ describe('Neon Dusk stage', () => {
     expect(valueOf(token)).toBe(value);
   });
 
+  it('locks the core Neon Dusk sample hexes and JetBrains Mono stack', () => {
+    expect(valueOf('--nd-bg')).toBe('#05050e');
+    expect(valueOf('--nd-panel')).toBe('#0d0d1c');
+    expect(valueOf('--nd-pink')).toBe('#ff5da2');
+    expect(valueOf('--nd-lav')).toBe('#a78bfa');
+    expect(css).toContain("--nd-font: 'JetBrains Mono'");
+  });
+
+  it('enforces square corners with zero non-zero border-radius declarations', () => {
+    const uncommented = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const radii = [...uncommented.matchAll(/border-radius:\s*([^;]+);/g)].map(([, value]) =>
+      value.trim(),
+    );
+    expect(radii.length).toBeGreaterThan(0);
+    for (const radius of radii) {
+      expect(radius).toBe('0');
+    }
+  });
+
+  it('keeps disabled button ink at 4.5:1 and disabled edge at 3:1 contrast', () => {
+    expect(css).toContain('.nd button:disabled');
+    expect(contrast(valueOf('--nd-dim'), valueOf('--nd-bg2'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(valueOf('--nd-edge'), valueOf('--nd-bg2'))).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(['text', 'muted', 'dim', 'pink', 'lav', 'lav2'])(
     'keeps %s text readable on every surface',
     (name) => {

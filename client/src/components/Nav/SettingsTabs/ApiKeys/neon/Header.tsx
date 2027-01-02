@@ -1,7 +1,13 @@
+type HeaderStat = {
+  label: string;
+  value: number | string;
+  live?: boolean;
+};
+
 type HeaderProps = {
   brand: [string, string];
   subtitle: string;
-  stats: Array<{ label: string; value: number | string }>;
+  stats: HeaderStat[];
 };
 
 export default function Header({ brand, subtitle, stats }: HeaderProps) {
@@ -14,8 +20,8 @@ export default function Header({ brand, subtitle, stats }: HeaderProps) {
         <p className="nd-sub">{subtitle}</p>
       </div>
       <dl className="nd-stats">
-        {stats.map(({ label, value }) => (
-          <div key={label}>
+        {stats.map(({ label, value, live }) => (
+          <div key={label} data-live={live ? 'true' : undefined}>
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>

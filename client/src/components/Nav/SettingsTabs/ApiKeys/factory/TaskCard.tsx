@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { Input, Button } from '@librechat/client';
 import { dataService } from 'librechat-data-provider';
-import type { THubAgent, THubAgentTask } from 'librechat-data-provider';
+import type { THubAgent, THubAgentRoom, THubAgentTask } from 'librechat-data-provider';
 import type { CSSProperties, PointerEvent } from 'react';
-import { agentLabel, agentName, NEXT, PREVIOUS } from './model';
+import { agentLabel, agentName, MOVE_LABELS, NEXT, PREVIOUS, STATUS_LABELS } from './model';
 import { useHubAgentNetworkMutation } from '~/data-provider';
 import { formatStamp } from '../neon/format';
 import { useLocalize } from '~/hooks';
@@ -18,11 +18,12 @@ const SWIPE_DISTANCE = 90;
 type TaskCardProps = {
   task: THubAgentTask;
   agents: THubAgent[];
+  rooms?: THubAgentRoom[];
   onDecided?: (task: THubAgentTask, decision: Decision) => void;
   onDrag?: (task: THubAgentTask | null) => void;
 };
 
-export default function TaskCard({ task, agents, onDecided, onDrag }: TaskCardProps) {
+export default function TaskCard({ task, agents, rooms, onDecided, onDrag }: TaskCardProps) {
   const localize = useLocalize();
   const [evidence, setEvidence] = useState('');
   const [result, setResult] = useState(task.result ?? '');
@@ -42,6 +43,8 @@ export default function TaskCard({ task, agents, onDecided, onDrag }: TaskCardPr
   const editable = task.status === 'todo' || task.status === 'in_progress';
   const previous = PREVIOUS[task.status];
   const next = NEXT[task.status];
+  const assignedAgent = agents.find((agent) => agent.id === task.assignee);
+  const taskRoom = task.roomId ? rooms?.find((room) => room.id === task.roomId) : undefined;
 
   const decide = (decision: Decision) =>
     review.mutate(decision, { onSuccess: () => onDecided?.(task, decision) });
@@ -77,13 +80,13 @@ export default function TaskCard({ task, agents, onDecided, onDrag }: TaskCardPr
   };
 
   const move = (status: NonNullable<typeof next>, label: 'back' | 'next') => {
-    const name = localize(`com_ui_context_hub_agents_board_${status}`);
+    const name = localize(STATUS_LABELS[status]);
     return (
       <Button
         size="sm"
         variant="outline"
         disabled={busy}
-        aria-label={`${localize(`com_ui_context_hub_agents_move_${label}`)}: ${task.title} → ${name}`}
+        aria-label={`${localize(MOVE_LABELS[label])}: ${task.title} → ${name}`}
         onClick={() =>
           update.mutate(
             status === 'review' ? { status, result: result.trim() || undefined } : { status },
@@ -99,7 +102,12 @@ export default function TaskCard({ task, agents, onDecided, onDrag }: TaskCardPr
     <li
       draggable={!inReview}
       className={cn('nd-task nd-stack', inReview && 'nd-task-review')}
-      style={pull === 0 ? undefined : ({ transform: `translateX(${pull}px)` } as CSSProperties)}
+      style={
+        {
+          '--nd-agent': assignedAgent?.color,
+          transform: pull === 0 ? undefined : `translateX(${pull}px)`,
+        } as CSSProperties
+      }
       onDragStart={(event) => {
         event.dataTransfer.setData('text/plain', task.id);
         event.dataTransfer.effectAllowed = 'move';
@@ -108,9 +116,16 @@ export default function TaskCard({ task, agents, onDecided, onDrag }: TaskCardPr
       onDragEnd={() => onDrag?.(null)}
       {...(inReview ? swipe : {})}
     >
-      <h4 className="font-semibold">{task.title}</h4>
+      <h4 className="nd-task-title">{task.title}</h4>
       <p className="nd-meta">
-        <span>{agentLabel(agents, task.assignee)}</span>
+        <span className={cn('nd-tag', inReview && 'nd-tag-pink')}>
+          {agentLabel(agents, task.assignee)}
+        </span>
+        {taskRoom != null && (
+          <span className="nd-tag">
+            {localize('com_ui_context_hub_nd_room_tag', { 0: taskRoom.name })}
+          </span>
+        )}
         <span>{formatStamp(task.updatedAt)}</span>
         <span>
           {localize('com_ui_context_hub_agents_evidence_count', {

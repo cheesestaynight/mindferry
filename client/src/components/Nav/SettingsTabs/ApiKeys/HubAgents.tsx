@@ -4,7 +4,7 @@ import { dataService } from 'librechat-data-provider';
 import type { THubAgentTask } from 'librechat-data-provider';
 import type { Decision } from './factory/TaskCard';
 import { useHubAgentNetworkMutation, useHubAgentNetworkQuery } from '~/data-provider';
-import { stageCounts, STAGES } from './factory/model';
+import { STAGE_HINTS, STAGE_LABELS, stageCounts, STAGES } from './factory/model';
 import Activity from './factory/Activity';
 import AddAgent from './factory/AddAgent';
 import Station from './factory/Station';
@@ -44,6 +44,7 @@ export default function HubAgents() {
   }
 
   const { agents, board, connections, ownerId, tasks, rooms } = query.data;
+  const stationRooms = rooms ?? [];
   const counts = stageCounts(board);
   const showReview = () =>
     boardRef.current
@@ -59,18 +60,29 @@ export default function HubAgents() {
           stats={[
             { label: localize('com_ui_context_hub_agents_stat_agents'), value: agents.length },
             { label: localize('com_ui_context_hub_agents_stat_tasks'), value: tasks.length },
-            { label: localize('com_ui_context_hub_agents_board_review'), value: counts.review },
+            {
+              label: localize('com_ui_context_hub_agents_board_review'),
+              value: counts.review,
+              live: counts.review > 0,
+            },
             { label: localize('com_ui_context_hub_agents_board_done'), value: counts.ship },
           ]}
         />
         <ol className="nd-pipeline" aria-label={localize('com_ui_context_hub_agents_pipeline')}>
-          {STAGES.map((stage) => (
-            <li key={stage} className={cn(stage === 'review' && counts.review > 0 && 'nd-live')}>
-              <h3>{localize(`com_ui_context_hub_nd_stage_${stage}`)}</h3>
+          {STAGES.map((stage, index) => (
+            <li
+              key={stage}
+              className={cn(
+                stage === 'review' && counts.review > 0 && 'nd-live',
+                stage === 'build' && counts.build > 0 && 'nd-active',
+              )}
+            >
+              <div className="nd-stage-top">
+                <span className="nd-stage-num">{String(index + 1).padStart(2, '0')}</span>
+                <h3>{localize(STAGE_LABELS[stage])}</h3>
+              </div>
               <strong>{counts[stage]}</strong>
-              <span className="nd-meta">
-                {localize(`com_ui_context_hub_nd_stage_${stage}_hint`)}
-              </span>
+              <span className="nd-meta">{localize(STAGE_HINTS[stage])}</span>
             </li>
           ))}
         </ol>
@@ -118,6 +130,7 @@ export default function HubAgents() {
               key={agent.id}
               agent={agent}
               agents={agents}
+              rooms={stationRooms}
               tasks={tasks.filter((task) => task.assignee === agent.id)}
               connections={(connections ?? []).filter(({ agentId }) => agentId === agent.id)}
               ownerId={ownerId}
@@ -131,10 +144,11 @@ export default function HubAgents() {
           <Board
             agents={agents}
             board={board}
+            rooms={stationRooms}
             onDecided={(task, decision) => setDecided({ task, decision })}
           />
         </div>
-        <Rooms rooms={rooms ?? []} agents={agents} />
+        <Rooms rooms={stationRooms} agents={agents} />
         <Activity tasks={tasks} agents={agents} />
       </div>
     </div>

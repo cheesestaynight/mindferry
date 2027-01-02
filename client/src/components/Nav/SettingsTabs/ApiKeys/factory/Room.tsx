@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Input, Button } from '@librechat/client';
 import { dataService } from 'librechat-data-provider';
 import type { THubAgent, THubAgentRoom } from 'librechat-data-provider';
@@ -15,8 +15,16 @@ export default function Room({ room, agents }: { room: THubAgentRoom; agents: TH
   const [message, setMessage] = useState('');
   const [split, setSplit] = useState('');
   const [todo, setTodo] = useState('');
+  const [leadAgentId, setLeadAgentId] = useState(room.leadAgentId);
+  const [members, setMembers] = useState(room.members);
   const [memory, setMemory] = useState(room.sharedMemory?.ref ?? '');
   const [cadence, setCadence] = useState(room.schedule?.cadence ?? '');
+
+  useEffect(() => {
+    setLeadAgentId(room.leadAgentId);
+    setMembers(room.members);
+  }, [room.leadAgentId, room.members]);
+
   const post = useHubAgentNetworkMutation((text: string) =>
     dataService.postHubAgentRoomMessage(room.id, { from: 'vincent', text }),
   );
@@ -35,6 +43,19 @@ export default function Room({ room, agents }: { room: THubAgentRoom; agents: TH
   const projected = room.estimatedTokens + room.usedTokens;
   const percent = Math.min(100, Math.round((projected / Math.max(1, room.tokenBudget)) * 100));
 
+  const changeLead = (nextLead: string) => {
+    setLeadAgentId(nextLead);
+    setMembers((current) => (current.includes(nextLead) ? current : [nextLead, ...current]));
+  };
+  const toggleMember = (id: string) => {
+    if (id === leadAgentId) {
+      return;
+    }
+    setMembers((current) =>
+      current.includes(id) ? current.filter((member) => member !== id) : [...current, id],
+    );
+  };
+
   return (
     <li className={cn('nd-panel', stopped && 'nd-live')} aria-label={room.name}>
       <div>
@@ -50,7 +71,7 @@ export default function Room({ room, agents }: { room: THubAgentRoom; agents: TH
       </div>
       <p className="nd-meta">
         {room.members.map((id) => (
-          <span key={id} className="nd-tag">
+          <span key={id} className={cn('nd-tag', id === room.leadAgentId && 'nd-tag-pink')}>
             @{id}
           </span>
         ))}
@@ -178,6 +199,55 @@ export default function Room({ room, agents }: { room: THubAgentRoom; agents: TH
               {localize('com_ui_context_hub_agents_room_add_todo')}
             </Button>
           </form>
+          {agents.length > 0 && (
+            <>
+              <label className="nd-field">
+                {localize('com_ui_context_hub_agents_room_lead_label')}
+                <select
+                  className="nd-select"
+                  value={leadAgentId}
+                  disabled={busy}
+                  onChange={(event) => changeLead(event.target.value)}
+                >
+                  {agents.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="nd-stack">
+                <span className="nd-label">{localize('com_ui_context_hub_nd_room_members')}</span>
+                <div className="nd-actions">
+                  {agents.map((agent) => {
+                    const isLead = agent.id === leadAgentId;
+                    const selected = isLead || members.includes(agent.id);
+                    return (
+                      <label
+                        key={agent.id}
+                        data-selected={selected ? 'true' : undefined}
+                        data-lead={isLead ? 'true' : undefined}
+                        className={cn('nd-check', 'nd-member-chip')}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={busy || isLead}
+                          onChange={() => toggleMember(agent.id)}
+                        />
+                        <span>{agent.name}</span>
+                        {isLead && (
+                          <span className="nd-tag nd-tag-pink">
+                            {localize('com_ui_context_hub_nd_room_lead_badge')}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
           <label className="nd-field">
             {localize('com_ui_context_hub_agents_room_memory')}
             <Input
@@ -201,6 +271,8 @@ export default function Room({ room, agents }: { room: THubAgentRoom; agents: TH
               disabled={busy}
               onClick={() =>
                 update.mutate({
+                  leadAgentId,
+                  members: [...new Set([leadAgentId, ...members])],
                   sharedMemory: memory.trim()
                     ? {
                         title: room.sharedMemory?.title ?? 'Shared memory',
