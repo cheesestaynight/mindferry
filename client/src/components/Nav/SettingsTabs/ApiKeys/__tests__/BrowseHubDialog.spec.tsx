@@ -156,17 +156,17 @@ describe('BrowseHubDialog', () => {
       fireEvent.click(getByRole('button', { name: 'Browse' }));
       const filters = within(getByRole('group', { name: 'Filter by source' }));
 
-      fireEvent.click(filters.getByRole('button', { name: 'Code' }));
+      fireEvent.click(filters.getByRole('button', { name: /^Code ·/ }));
       expect(mockUseListHubThreadsQuery).toHaveBeenLastCalledWith(
         { q: undefined, limit: 50, surface: 'code' },
         expect.any(Object),
       );
-      expect(filters.getByRole('button', { name: 'Code' })).toHaveAttribute(
+      expect(filters.getByRole('button', { name: /^Code ·/ })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
 
-      fireEvent.click(filters.getByRole('button', { name: 'All' }));
+      fireEvent.click(filters.getByRole('button', { name: /^All ·/ }));
       expect(mockUseListHubThreadsQuery).toHaveBeenLastCalledWith(
         { q: undefined, limit: 50, surface: undefined },
         expect.any(Object),
@@ -199,7 +199,7 @@ describe('BrowseHubDialog', () => {
 
       fireEvent.click(
         within(getByRole('group', { name: 'Filter by source' })).getByRole('button', {
-          name: 'Code',
+          name: /^Code ·/,
         }),
       );
       openNotesTab(getByRole);
@@ -208,6 +208,57 @@ describe('BrowseHubDialog', () => {
       expect(queryByText('From chat')).not.toBeInTheDocument();
     });
   });
+
+
+    it('every surface and source button filters the notes, with counts and active state', () => {
+      const note = (id: string, title: string, source: string) => ({
+        id,
+        title,
+        text: title,
+        source,
+        createdAt: '2026-01-01T00:00:00Z',
+      });
+      mockUseListHubNotesQuery.mockReturnValue({
+        data: {
+          notes: [
+            note('n1', 'Muse chat note', 'muse'),
+            note('n2', 'Claude Code note', 'claude-code'),
+            note('n3', 'Agent ops note', 'agent-ops'),
+            note('n4', 'Moc note', 'moc'),
+          ],
+        },
+      });
+      const { getByRole, queryAllByText } = render(<BrowseHubDialog />);
+      fireEvent.click(getByRole('button', { name: 'Browse' }));
+      const surfaces = within(getByRole('group', { name: 'Filter by source' }));
+      const sources = within(getByRole('group', { name: 'Filter by origin' }));
+      openNotesTab(getByRole);
+
+      const cases: Array<[ReturnType<typeof within>, RegExp, string]> = [
+        [surfaces, /^Chat · 1$/, 'Muse chat note'],
+        [surfaces, /^Code · 1$/, 'Claude Code note'],
+        [surfaces, /^Agent · 1$/, 'Agent ops note'],
+        [surfaces, /^Other · 1$/, 'Moc note'],
+        [surfaces, /^All · 4$/, 'Muse chat note'],
+        [sources, /^Agent ops · 1$/, 'Agent ops note'],
+        [sources, /^Claude Code · 1$/, 'Claude Code note'],
+        [sources, /^moc · 1$/, 'Moc note'],
+        [sources, /^Muse · 1$/, 'Muse chat note'],
+        [sources, /^All · 4$/, 'Muse chat note'],
+      ];
+      const titles = ['Muse chat note', 'Claude Code note', 'Agent ops note', 'Moc note'];
+      for (const [group, name, shown] of cases) {
+        const button = group.getByRole('button', { name });
+        fireEvent.click(button);
+        expect(button).toHaveAttribute('aria-pressed', 'true');
+        expect(queryAllByText(shown).length).toBeGreaterThan(0);
+        if (!/^All/.test(name.source)) {
+          for (const title of titles.filter((item) => item !== shown)) {
+            expect(queryAllByText(title)).toHaveLength(0);
+          }
+        }
+      }
+    });
 
   it('lists the newest note first', () => {
     mockUseListHubNotesQuery.mockReturnValue({

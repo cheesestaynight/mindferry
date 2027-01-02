@@ -50,7 +50,7 @@ function ThreadRow({ thread, onSelect }: { thread: THubThreadSummary; onSelect: 
       >
         <span className="text-text-primary text-sm font-medium">{thread.title}</span>
         <span className="text-text-secondary text-xs">
-          {localize(SURFACE_LABEL_KEYS[surfaceOf(thread.surface)])} · {thread.provider}
+          {localize(SURFACE_LABEL_KEYS[surfaceOf(thread.surface, thread.source)])} · {thread.provider}
           {taxonomyLabel(thread.source, thread.category)
             ? ` · ${taxonomyLabel(thread.source, thread.category)}`
             : ''}{' '}
@@ -211,22 +211,58 @@ export default function HubArchiveBrowser({
     ...new Set(
       [...allNotes, ...(threadsQuery.data?.threads ?? [])]
         .map((row) => row.source)
-        .filter((value): value is string => value != null),
+        .filter((value): value is string => value != null && value !== 'agent-network'),
     ),
   ].sort();
-  const notes = allNotes
-    .filter((note) => note.source !== 'agent-network')
-    .filter((note) => (note.status ?? 'approved') === 'approved')
-    .filter(
-      (note) =>
-        matchesQuery(note, query) &&
-        matchesSurface(note.surface, surface) &&
-        (source === undefined || note.source === source),
-    )
+  // Every tab reads the same filtered set, so a filter button visibly changes
+  // the dashboard, graph, review queue and notebooks, not only Notes/Chats.
+  const matchesFilters = (
+    note: THubNote,
+    surfaceFilter: THubSurface | undefined,
+    sourceFilter: string | undefined,
+  ): boolean =>
+    matchesQuery(note, query) &&
+    matchesSurface(note.surface, surfaceFilter, note.source) &&
+    (sourceFilter === undefined || note.source === sourceFilter);
+  const approvedNotes = allNotes.filter(
+    (note) => note.source !== 'agent-network' && (note.status ?? 'approved') === 'approved',
+  );
+  const notes = approvedNotes
+    .filter((note) => matchesFilters(note, surface, source))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-
-  const threadCount = threadsQuery.data?.threads.length ?? 0;
-  const proposed = allNotes.filter((note) => note.status === 'proposed' && note.source !== 'agent-network');
+  const filteredNotes = allNotes.filter((note) => matchesFilters(note, surface, source));
+  const filterActive = surface !== undefined || source !== undefined || query.trim() !== '';
+  const surfaceCount = (option: THubSurface | undefined): number =>
+    approvedNotes.filter((note) => matchesFilters(note, option, source)).length;
+  const sourceCount = (option: string | undefined): number =>
+    approvedNotes.filter((note) => matchesFilters(note, surface, option)).length;
+  const visibleThreads = (threadsQuery.data?.threads ?? []).filter(
+    (thread) => source === undefined || thread.source === source,
+  );
+  const threadCount = visibleThreads.length;
+  const proposed = allNotes.filter(
+    (note) =>
+      note.status === 'proposed' &&
+      note.source !== 'agent-network' &&
+      matchesFilters(note, surface, source),
+  );
+  const syncSources = (syncQuery.data?.sources ?? []).filter(
+    (row) =>
+      (source === undefined || row.source === source) &&
+      matchesSurface(undefined, surface, row.source),
+  );
+  const pickSurface = (option: THubSurface | undefined) => {
+    setSurface(option);
+    if (tab === 'agents') {
+      setTab('notes');
+    }
+  };
+  const pickSource = (option: string | undefined) => {
+    setSource(option);
+    if (tab === 'agents') {
+      setTab('notes');
+    }
+  };
   const openChat = (conversationId: string) => {
     onContinued?.();
     navigate(`/c/${conversationId}`);
@@ -279,24 +315,24 @@ export default function HubArchiveBrowser({
         className="flex flex-wrap gap-2"
       >
         <Button
-          variant="outline"
+          variant={surface === undefined ? 'default' : 'outline'}
           size="sm"
           aria-pressed={surface === undefined}
-          className={`mf-chip ${surface === undefined ? 'bg-surface-active' : ''}`}
-          onClick={() => setSurface(undefined)}
+          className="mf-chip"
+          onClick={() => pickSurface(undefined)}
         >
-          {localize('com_ui_context_hub_browse_filter_all')}
+          {localize('com_ui_context_hub_browse_filter_all')} · {surfaceCount(undefined)}
         </Button>
         {HUB_SURFACES.map((option) => (
           <Button
             key={option}
-            variant="outline"
+            variant={surface === option ? 'default' : 'outline'}
             size="sm"
             aria-pressed={surface === option}
-            className={`mf-chip ${surface === option ? 'bg-surface-active' : ''}`}
-            onClick={() => setSurface(option)}
+            className="mf-chip"
+            onClick={() => pickSurface(option)}
           >
-            {localize(SURFACE_LABEL_KEYS[option])}
+            {localize(SURFACE_LABEL_KEYS[option])} · {surfaceCount(option)}
           </Button>
         ))}
       </div>
@@ -307,24 +343,24 @@ export default function HubArchiveBrowser({
           className="flex flex-wrap gap-2"
         >
           <Button
-            variant="outline"
+            variant={source === undefined ? 'default' : 'outline'}
             size="sm"
             aria-pressed={source === undefined}
-            className={`mf-chip ${source === undefined ? 'bg-surface-active' : ''}`}
-            onClick={() => setSource(undefined)}
+            className="mf-chip"
+            onClick={() => pickSource(undefined)}
           >
-            {localize('com_ui_context_hub_browse_filter_all')}
+            {localize('com_ui_context_hub_browse_filter_all')} · {sourceCount(undefined)}
           </Button>
           {sources.map((option) => (
             <Button
               key={option}
-              variant="outline"
+              variant={source === option ? 'default' : 'outline'}
               size="sm"
               aria-pressed={source === option}
-              className={`mf-chip ${source === option ? 'bg-surface-active' : ''}`}
-              onClick={() => setSource(option)}
+              className="mf-chip"
+              onClick={() => pickSource(option)}
             >
-              {sourceLabel(option)}
+              {sourceLabel(option)} · {sourceCount(option)}
             </Button>
           ))}
         </div>
@@ -366,7 +402,7 @@ export default function HubArchiveBrowser({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="dashboard" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
-          <HubDashboard notes={allNotes} syncSources={syncQuery.data?.sources ?? []}
+          <HubDashboard notes={filteredNotes} syncSources={syncSources}
             threadCount={threadCount} isLoading={notesQuery.isLoading} isError={notesQuery.isError}
             isSyncLoading={syncQuery.isLoading} isSyncError={syncQuery.isError} onOpen={setTab} />
         </TabsContent>
@@ -379,13 +415,13 @@ export default function HubArchiveBrowser({
           />
         </TabsContent>
         <TabsContent value="notebooks" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
-          <HubNotebooks />
+          <HubNotebooks allowedNoteIds={filterActive ? notes.map((note) => note.id) : undefined} />
         </TabsContent>
         <TabsContent value="agents" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           <HubAgents />
         </TabsContent>
         <TabsContent value="graph" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
-          <HubGraph notes={allNotes.filter((note) => note.source !== 'agent-network' && (note.status ?? 'approved') === 'approved')} />
+          <HubGraph notes={notes} />
         </TabsContent>
         <TabsContent value="review" className="mf-panel mt-3 min-h-0 flex-1 overflow-y-auto p-0">
           {proposed.length === 0 ? (
@@ -416,7 +452,7 @@ export default function HubArchiveBrowser({
             <p className="text-text-secondary py-6 text-center text-sm">{localize('com_ui_context_hub_browse_load_error')}</p>
           ) : (
             <ul className="mf-stagger divide-border-light border-border-light divide-y overflow-hidden rounded-2xl border shadow-sm">
-              {(syncQuery.data?.sources ?? []).map((row) => (
+              {syncSources.map((row) => (
                 <li key={row.source} className="flex flex-col gap-0.5 px-4 py-3">
                   <span className="text-text-primary text-sm font-medium">{sourceLabel(row.source)} · {row.health}</span>
                   <span className="text-text-secondary text-xs">
