@@ -38,16 +38,19 @@ export default function AddAgent() {
 
   return (
     <li className="nd-panel nd-add">
-      <div className="nd-add-head">
-        <span className="nd-tag nd-tag-pink">
-          {localize('com_ui_context_hub_nd_add_station_slot')}
-        </span>
-        <span className="nd-meta">{localize('com_ui_context_hub_nd_add_agent_hint')}</span>
-      </div>
       <details className="nd-more">
-        <summary>
-          <span aria-hidden="true">+ </span>
-          {localize('com_ui_context_hub_nd_add_agent')}
+        <summary className="nd-add-summary">
+          <span className="nd-actions">
+            <span className="nd-tag nd-tag-pink">
+              {localize('com_ui_context_hub_nd_add_station_slot')}
+            </span>
+            <span className="nd-add-title">
+              <span aria-hidden="true">+ </span>
+              {localize('com_ui_context_hub_nd_add_agent')}
+            </span>
+            <span className="nd-tag">{localize('com_ui_context_hub_nd_add_capabilities')}</span>
+          </span>
+          <span className="nd-meta">{localize('com_ui_context_hub_nd_add_agent_hint')}</span>
         </summary>
         <form
           className="nd-stack"

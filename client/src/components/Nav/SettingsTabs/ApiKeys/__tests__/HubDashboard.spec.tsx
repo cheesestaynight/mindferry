@@ -126,7 +126,7 @@ describe('HubDashboard', () => {
     expect(panel('API').getByText(/\/api\/hub\/mcp$/)).toBeInTheDocument();
   });
 
-  it('draws centered radial spokes and real wikilink cross-links in the graph hero', () => {
+  it('draws centered radial spokes, active glow halos, and real wikilink cross-links in the graph hero', () => {
     setup();
     const graph = within(screen.getByRole('region', { name: 'Knowledge graph' }));
     const cards = graph
@@ -139,8 +139,18 @@ describe('HubDashboard', () => {
     expect(coreSpokes[0]?.getAttribute('d')).toMatch(/^M50 50 /);
     const crossSpokes = document.querySelectorAll('.nd-spokes [data-spokes="cross"] path');
     expect(crossSpokes).toHaveLength(2);
+    const haloSpokes = document.querySelectorAll('.nd-spokes [data-spokes="halo"] path');
+    expect(haloSpokes.length).toBeGreaterThan(0);
     expect(graph.getByText('2 cross-links')).toBeInTheDocument();
     expect(callout().getByRole('heading')).toHaveTextContent('Alpha');
+    expect(callout().getByText('2 links (0 out · 2 in)')).toBeInTheDocument();
+  });
+
+  it('keeps featured transport mounted and disabled when only one note exists', () => {
+    setup({ notes: [note('Solo')] });
+    expect(callout().getByText('1/1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous featured note' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next featured note' })).toBeDisabled();
   });
 
   it('moves the callout with previous, next and a selected card', () => {
@@ -222,6 +232,7 @@ describe('HubDashboard', () => {
     expect(screen.getAllByText('No notes yet.').length).toBeGreaterThan(0);
     const ticker = within(screen.getByRole('region', { name: 'Recent agent activity' }));
     expect(ticker.getByText('LATEST')).toBeInTheDocument();
+    expect(ticker.getByText('0 updates')).toBeInTheDocument();
     expect(ticker.getByText('No tasks or notes recorded yet.')).toBeInTheDocument();
   });
 });

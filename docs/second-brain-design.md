@@ -8,22 +8,22 @@ Change this file first, then the code. `client/src/neon.spec.ts` reads the token
 
 All colors live in `client/src/neon.css` on `.nd`. Components never carry a hex value, except an agent's own stored color.
 
-| Token        | Value     | Use                                           |
-| ------------ | --------- | --------------------------------------------- |
-| `--nd-bg`    | `#05050e` | Stage background and inset card/dock wells    |
-| `--nd-bg2`   | `#0a0a14` | Control fills and inset secondary surfaces    |
-| `--nd-panel` | `#0d0d1c` | Panels, hero stage, stations, Kanban columns  |
-| `--nd-line`  | `#262640` | 1px hairline borders                          |
-| `--nd-pink`  | `#ff5da2` | Neon pink accent: live borders, dots, review  |
-| `--nd-pink2` | `#ff2e88` | Primary button fill and high-contrast glow    |
-| `--nd-lav`   | `#a78bfa` | Lavender accent: structure, spokes, tags      |
-| `--nd-lav2`  | `#c4b5fd` | Structural headings, numbers, active outlines |
-| `--nd-text`  | `#eceaf8` | Body text                                     |
-| `--nd-muted` | `#a5a2c4` | Secondary text                                |
-| `--nd-dim`   | `#8d8ab0` | Labels and timestamps                         |
-| `--nd-edge`  | `#5b5b8c` | Control borders (3:1 minimum on `--nd-panel`) |
+| Token        | Value     | Use                                                |
+| ------------ | --------- | -------------------------------------------------- |
+| `--nd-bg`    | `#05050e` | Stage background, graph void, and inset drop wells |
+| `--nd-bg2`   | `#0a0a14` | Control fills, disabled controls, and inset rows   |
+| `--nd-panel` | `#0d0d1c` | Panels, note cards, featured dock, stations, board |
+| `--nd-line`  | `#262640` | 1px hairline borders                               |
+| `--nd-pink`  | `#ff5da2` | Neon pink accent: live borders, dots, review       |
+| `--nd-pink2` | `#ff2e88` | Primary button fill and high-contrast glow         |
+| `--nd-lav`   | `#a78bfa` | Lavender accent: structure, spokes, tags           |
+| `--nd-lav2`  | `#c4b5fd` | Structural headings, numbers, active outlines      |
+| `--nd-text`  | `#eceaf8` | Body text                                          |
+| `--nd-muted` | `#a5a2c4` | Secondary text                                     |
+| `--nd-dim`   | `#8d8ab0` | Labels, timestamps, and disabled control ink       |
+| `--nd-edge`  | `#5b5b8c` | Control borders (3:1 minimum on `--nd-panel`)      |
 
-The first eight come from the Neon Dusk palette. The last four are derived so that text reaches 4.5:1 and a control's edge reaches 3:1 on every dark surface.
+The first eight come from the Neon Dusk palette. The last four are derived so that text reaches 4.5:1 and a control's edge reaches 3:1 on every dark surface, including disabled buttons.
 
 **Pink (`#ff5da2`) means live or waiting for you. Lavender (`#a78bfa`) means structure.**
 
@@ -41,10 +41,10 @@ The stage stays locked to Neon Dusk in both light and dark app themes. It remaps
 Top to bottom:
 
 1. **Header**: `MINDFERRY / SECOND BRAIN`, real `NOTES`, `LINKS`, `AGENTS`, `ORPHANS` stat cells, closed by a glowing pink-to-lavender neon horizon rule.
-2. **Graph hero**: radial note-graph stage as the hero element. A glowing core node (`index.md`) sits at the `(50%, 50%)` center inside concentric hairline orbital frames; square note cards flank both sides with glowing connection ports; radial SVG spokes connect the core to every card and cross-link arcs connect hero notes that cite one another in `note.links`. Selecting a card features it.
-3. **Featured note dock**: docked cleanly below the radial graph canvas inside the hero so it never obscures the core node or spokes. Shows title, excerpt, square topic tag, source, date, link count, previous, pause/play, next and position.
+2. **Graph hero**: radial note-graph stage over a `#05050e` constellation void as the hero element. The glowing core crystal (`index.md`) sits at the exact `(50%, 50%)` geometric center inside concentric hairline orbital frames, with its `index.md` badge anchored beneath so spokes originate from the crystal center; `#0d0d1c` square note cards flank both sides with glowing connection ports; radial SVG spokes (with a pink glow halo on the active spoke) connect `(50, 50)` to every card and cross-link arcs connect hero notes that cite one another in `note.links`. Selecting a card features it.
+3. **Featured note inspector**: `#0d0d1c` panel docked cleanly below the radial graph canvas inside the hero so it never obscures the core node or spokes. Shows title, excerpt, square topic tag, source, date, link count (with outgoing/incoming breakdown when linked), previous, pause/play, next and `M/N` position across all vault sizes.
 4. **Side/secondary panels**, 4 × 2: `VAULT`, `AGENTS`, `THEME`, `SYNC`, `GRAPH HEALTH`, `CLIPPER`, `NOTEBOOKS`, `API`.
-5. **Ticker strip**: always rendered at the bottom (`LATEST`), scrolling real recent agent task and note updates with hover-pause and an explicit pause/play control (or showing an honest empty-activity line when no tasks or notes exist yet).
+5. **Ticker strip**: always mounted at the bottom (`LATEST`), scrolling real recent agent task and note updates with smooth edge fades, seamless wraparound for any item count, hover-pause, and an explicit pause/play control (or showing an honest zero-activity state when no tasks or notes exist yet).
 
 | Shown                         | Source                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------ |
@@ -63,10 +63,10 @@ Top to bottom:
 Top to bottom:
 
 1. **Header**: `AGENT / FACTORY`, real `AGENTS`, `TASKS`, `REVIEW`, `DONE` stat cells, and the glowing pink-to-lavender rule.
-2. **Pipeline**: `INGEST → TRIAGE → BUILD → REVIEW → SHIP` conveyor with numbered stages (`01`..`05`), explicit `→` connectors and real counts. `REVIEW` glows neon pink when its count is above zero.
-3. **Agent stations + Add agent**: one numbered station per registered agent (`Kem`, `Lyra`, `Mimi`, `OpenClaw`, plus any added agent) showing name, provider/connector, status, role, real skills tags, room assignments, current task, queue load, review gate, pause/resume and expandable rules/sharing/profile controls, followed by a dedicated square hairline `+ Add agent` station slot.
-4. **Kanban board**: task intake bar feeding `TODO`, followed by `TODO`, `IN PROGRESS`, `REVIEW`, `DONE` `#0d0d1c` columns. Rejected tasks render in their own `REJECTED` strip when present.
-5. **Rooms**, then **Activity**: real station collaboration rooms (member selection, lead task splitting, `@mention` messages, token-budget meter and max-round stop gate) and real chronological task/handoff/evidence/dispatch/review trail.
+2. **Pipeline**: `01 INGEST → 02 TRIAGE → 03 BUILD → 04 REVIEW → 05 SHIP` conveyor with framed neon `→` connectors (`↓` when stacked on narrow mobile) and real counts. `REVIEW` glows neon pink when its count is above zero.
+3. **Agent stations + `STATION +` bay**: one baseline-aligned numbered station per registered agent (`Kem`, `Lyra`, `Mimi`, `OpenClaw`, plus any added agent) showing name, provider/connector, status, role, real skills tags, room assignments, current task, queue load, review gate, pause/resume and expandable rules/sharing/profile controls, followed by a full-header interactive `STATION +` (`+ Add agent`) registration bay.
+4. **Kanban board**: proportioned `INGEST // NEW TASK` intake bar (title, optional detail, assignee, optional room) feeding `TODO`, followed by `TODO`, `IN PROGRESS`, `REVIEW`, `DONE` `#0d0d1c` columns with stage subtitles and `#05050e` drop wells. Rejected tasks render in their own `REJECTED` strip when present.
+5. **Rooms**, then **Activity**: `ROOMS` bay with active-room selection (`All rooms` or a single selected room), interactive station-member selection (locking the lead station in `members` on both creation and room roster updates), lead task splitting, `@mention` messages, token-budget meter and max-round stop gate, followed by the real chronological task/handoff/evidence/dispatch/review trail.
 
 | Stage  | Count               |
 | ------ | ------------------- |
@@ -87,17 +87,17 @@ Top to bottom:
 
 Breakpoints follow `.nd`'s own width through container queries, because the same workspace also renders inside dialogs and side panels.
 
-| Stage width  | Hero                                   | Panels | Stations | Kanban | Pipeline           |
-| ------------ | -------------------------------------- | ------ | -------- | ------ | ------------------ |
-| 860px and up | Left cards, centered core, right cards | 4      | 4        | 4      | 5-col row with `→` |
-| 520 to 859px | Centered core, then cards in 2 columns | 2      | 2        | 2      | 5-col row with `→` |
-| Under 520px  | One column                             | 1      | 1        | 1      | Stacked rows       |
+| Stage width  | Hero                                   | Panels | Stations | Kanban | Pipeline              |
+| ------------ | -------------------------------------- | ------ | -------- | ------ | --------------------- |
+| 860px and up | Left cards, centered core, right cards | 4      | 4        | 4      | 5-col row with `→`    |
+| 520 to 859px | Centered core, then cards in 2 columns | 2      | 2        | 2      | 5-col row with `→`    |
+| Under 520px  | One column                             | 1      | 1        | 1      | Stacked rows with `↓` |
 
 The page never scrolls sideways. Everything drag can do also has a keyboard-accessible button.
 
 ## Motion
 
-Spokes flow, the core breathes, the featured dock advances every 6 seconds and the ticker scrolls. With `prefers-reduced-motion: reduce`, all motion starts stopped, and the featured dock and ticker move only when explicitly played. Anything that moves automatically can be paused.
+Spokes flow, the core breathes, the featured inspector advances every 6 seconds and the ticker scrolls. With `prefers-reduced-motion: reduce`, all motion starts stopped, and the featured inspector and ticker move only when explicitly played. Anything that moves automatically can be paused.
 
 ## States
 
@@ -108,4 +108,4 @@ Each data panel renders its own loading, error and empty state, so a failed requ
 - **Four default stations (`Kem`, `Lyra`, `Mimi`, `OpenClaw`), not five.** `packages/api/src/hub/agentNetwork.ts` merges legacy `duet` into `Lyra` (`provider: "Claude Duet"`) and `hermes` into `Mimi` (`provider: "Hermes Agent"`). Any agent registered via `+ Add agent` receives its own station.
 - **The Kanban lives on Agent Network only.** Sample 1 is the Second Brain dashboard; its `AGENTS` panel surfaces live counts and opens Agent Network.
 - **`index.md` is the vault core node label** at the center of the graph hero, not a standalone file route.
-- **The ticker is labelled `LATEST`**, reflecting the newest loaded real task and note updates rather than a synthetic stream, and stays visible when empty with an explicit zero-activity message.
+- **The ticker is labelled `LATEST`**, reflecting the newest loaded real task and note updates rather than a synthetic stream, and stays mounted when empty with an explicit zero-activity message.

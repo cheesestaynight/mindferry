@@ -13,6 +13,13 @@ export const STATUS_LABELS: Record<THubAgentTaskStatus, TranslationKeys> = {
   rejected: 'com_ui_context_hub_agents_board_rejected',
 };
 
+export const COLUMN_SUBTITLES: Record<Column, TranslationKeys> = {
+  todo: 'com_ui_context_hub_nd_col_todo_sub',
+  in_progress: 'com_ui_context_hub_nd_col_in_progress_sub',
+  review: 'com_ui_context_hub_nd_col_review_sub',
+  done: 'com_ui_context_hub_nd_col_done_sub',
+};
+
 export const MOVE_LABELS: Record<'back' | 'next', TranslationKeys> = {
   back: 'com_ui_context_hub_agents_move_back',
   next: 'com_ui_context_hub_agents_move_next',

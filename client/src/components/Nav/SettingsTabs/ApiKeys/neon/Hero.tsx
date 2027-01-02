@@ -27,7 +27,7 @@ export function cardAnchor(side: Side, row: number, rows: number): { x: number; 
   return { x, y };
 }
 
-/** Radial spoke from the central (50, 50) glowing core node to a flanking note card port. */
+/** Radial spoke from the central (50, 50) glowing core crystal to a flanking note card port. */
 export function spokePath(side: Side, row: number, rows: number): string {
   const { x, y } = cardAnchor(side, row, rows);
   const bend = side === 'left' ? 39 : 61;
@@ -69,7 +69,11 @@ export default function Hero({ hubs, notes, links, onOpenGraph }: HeroProps) {
 
   const current = count === 0 ? 0 : index % count;
   const featured = hubs[current];
-  const step = (by: number) => setIndex((current + by + count) % count);
+  const step = (by: number) => {
+    if (count > 1) {
+      setIndex((current + by + count) % count);
+    }
+  };
 
   const { leftCards, rightCards, crossLinks } = useMemo(() => {
     const rawLeft = hubs
@@ -130,6 +134,8 @@ export default function Hero({ hubs, notes, links, onOpenGraph }: HeroProps) {
     { side: 'right' as const, cards: rightCards },
   ];
   const linkCount = (degree: number) => localize('com_ui_context_hub_nd_link_count', { 0: degree });
+  const featuredOut = featured?.note.links?.outgoing.length ?? 0;
+  const featuredBack = featured?.note.links?.backlinks.length ?? 0;
 
   return (
     <section className="nd-hero" aria-label={localize('com_ui_context_hub_dash_graph')}>
@@ -170,6 +176,28 @@ export default function Hero({ hubs, notes, links, onOpenGraph }: HeroProps) {
           preserveAspectRatio="none"
           aria-hidden="true"
         >
+          <g data-spokes="halo">
+            {crossLinks
+              .filter(({ from, to }) => from.position === current || to.position === current)
+              .map(({ key, from, to }) => (
+                <path
+                  key={`halo-cross-${key}`}
+                  d={crossLinkPath(from, to)}
+                  className="nd-spoke-halo"
+                />
+              ))}
+            {columns.map(({ side, cards }) =>
+              cards
+                .filter(({ hub, position }) => position === current || hub.contested)
+                .map(({ hub, row, rows }) => (
+                  <path
+                    key={`halo-core-${hub.note.id}`}
+                    d={spokePath(side, row, rows)}
+                    className="nd-spoke-halo"
+                  />
+                )),
+            )}
+          </g>
           <g data-spokes="cross">
             {crossLinks.map(({ key, from, to }) => (
               <path
@@ -202,14 +230,16 @@ export default function Hero({ hubs, notes, links, onOpenGraph }: HeroProps) {
               <span className="nd-orbit" />
               <span className="nd-crystal" />
             </div>
-            <span className="nd-core-badge">{CORE_LABEL}</span>
-            <span className="nd-meta">
-              {localize('com_ui_context_hub_nd_core_summary', { 0: notes, 1: links })}
-            </span>
+            <div className="nd-core-caption">
+              <span className="nd-core-badge">{CORE_LABEL}</span>
+              <span className="nd-meta">
+                {localize('com_ui_context_hub_nd_core_summary', { 0: notes, 1: links })}
+              </span>
+              {featured == null && (
+                <p className="nd-note">{localize('com_ui_context_hub_nd_no_notes')}</p>
+              )}
+            </div>
           </div>
-          {featured == null && (
-            <p className="nd-note">{localize('com_ui_context_hub_nd_no_notes')}</p>
-          )}
         </div>
 
         {columns.map(({ side, cards }) => (
@@ -263,39 +293,50 @@ export default function Hero({ hubs, notes, links, onOpenGraph }: HeroProps) {
                 <span>{sourceLabel(featured.note.source ?? 'mindferry')}</span>
               )}
               <span>{formatDay(featured.note.createdAt)}</span>
-              <span>{linkCount(featured.degree)}</span>
+              <span>
+                {featured.degree > 0
+                  ? localize('com_ui_context_hub_nd_links_breakdown', {
+                      0: featured.degree,
+                      1: featuredOut,
+                      2: featuredBack,
+                    })
+                  : linkCount(0)}
+              </span>
             </p>
           </div>
-          {count > 1 && (
-            <div className="nd-actions">
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label={localize('com_ui_context_hub_dash_nd_prev')}
-                onClick={() => step(-1)}
-              >
-                <span aria-hidden="true">←</span>
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setChoice(!playing)}>
-                {localize(
-                  playing
-                    ? 'com_ui_context_hub_dash_nd_pause'
-                    : 'com_ui_context_hub_dash_nd_resume',
-                )}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label={localize('com_ui_context_hub_dash_nd_next')}
-                onClick={() => step(1)}
-              >
-                <span aria-hidden="true">→</span>
-              </Button>
-              <span className="nd-meta">
-                {current + 1}/{count}
-              </span>
-            </div>
-          )}
+          <div className="nd-actions">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={count <= 1}
+              aria-label={localize('com_ui_context_hub_dash_nd_prev')}
+              onClick={() => step(-1)}
+            >
+              <span aria-hidden="true">←</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={count <= 1}
+              onClick={() => setChoice(!playing)}
+            >
+              {localize(
+                playing ? 'com_ui_context_hub_dash_nd_pause' : 'com_ui_context_hub_dash_nd_resume',
+              )}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={count <= 1}
+              aria-label={localize('com_ui_context_hub_dash_nd_next')}
+              onClick={() => step(1)}
+            >
+              <span aria-hidden="true">→</span>
+            </Button>
+            <span className="nd-tag">
+              {current + 1}/{count}
+            </span>
+          </div>
         </article>
       )}
     </section>

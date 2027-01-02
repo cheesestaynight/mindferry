@@ -99,6 +99,7 @@ const network = (tasks = TASKS, rooms: THubAgentRoom[] = [], agents = AGENTS) =>
   };
 };
 
+let createTask: jest.SpiedFunction<typeof dataService.createHubAgentTask>;
 let updateTask: jest.SpiedFunction<typeof dataService.updateHubAgentTask>;
 let reviewTask: jest.SpiedFunction<typeof dataService.reviewHubAgentTask>;
 let updateAgent: jest.SpiedFunction<typeof dataService.updateHubAgentRules>;
@@ -112,6 +113,7 @@ const dataTransfer = { setData: jest.fn(), getData: jest.fn(), effectAllowed: ''
 
 describe('HubAgents', () => {
   beforeEach(() => {
+    createTask = jest.spyOn(dataService, 'createHubAgentTask');
     updateTask = jest.spyOn(dataService, 'updateHubAgentTask');
     reviewTask = jest.spyOn(dataService, 'reviewHubAgentTask');
     updateAgent = jest.spyOn(dataService, 'updateHubAgentRules');
@@ -119,6 +121,7 @@ describe('HubAgents', () => {
     createRoom = jest.spyOn(dataService, 'createHubAgentRoom');
     updateRoom = jest.spyOn(dataService, 'updateHubAgentRoom');
     mockQuery.mockReturnValue(network());
+    createTask.mockResolvedValue({ task: TASKS[0] });
     updateTask.mockResolvedValue({ task: TASKS[0] });
     reviewTask.mockResolvedValue({ task: TASKS[1] });
     updateAgent.mockResolvedValue({ agent: AGENTS[0] });
@@ -160,9 +163,33 @@ describe('HubAgents', () => {
     expect(column('todo').getByText('Room: Launch')).toBeInTheDocument();
   });
 
+  it('ingests a new task with optional detail and room assignment', async () => {
+    mockQuery.mockReturnValue(network(TASKS, [room()]));
+    render(<HubAgents />);
+    const board = within(screen.getByRole('region', { name: 'Task board' }));
+    fireEvent.change(board.getByLabelText('Task title'), { target: { value: 'Wire room sync' } });
+    fireEvent.change(board.getByLabelText('Detail (optional)'), {
+      target: { value: 'Include round cap' },
+    });
+    fireEvent.change(board.getByLabelText('Room (optional)'), { target: { value: 'r1' } });
+    fireEvent.submit(board.getByLabelText('Task title').closest('form') as HTMLFormElement);
+    await waitFor(() =>
+      expect(createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Wire room sync',
+          detail: 'Include round cap',
+          assignee: 'kem',
+          roomId: 'r1',
+        }),
+      ),
+    );
+  });
+
   it('puts tasks in their columns and keeps rejected work apart', () => {
     render(<HubAgents />);
+    expect(column('todo').getByText('02 · TRIAGE QUEUE')).toBeInTheDocument();
     expect(column('todo').getByText('Build board')).toBeInTheDocument();
+    expect(column('review').getByText('04 · APPROVAL GATE')).toBeInTheDocument();
     expect(column('review').getByText('Ship factory')).toBeInTheDocument();
     expect(column('review').getByText('Kem / Muse')).toBeInTheDocument();
     const rejected = within(screen.getByRole('region', { name: 'REJECTED' }));
@@ -245,13 +272,14 @@ describe('HubAgents', () => {
     );
   });
 
-  it('creates a room with selected station members and shows ready stations when empty', async () => {
+  it('creates a room with selected station members and keeps the lead locked in', async () => {
     render(<HubAgents />);
     const roomsPanel = within(screen.getByRole('region', { name: 'Rooms' }));
-    expect(roomsPanel.getByText('@kem')).toBeInTheDocument();
-    expect(roomsPanel.getByText('@openclaw')).toBeInTheDocument();
+    expect(roomsPanel.getByRole('button', { name: '@kem' })).toBeInTheDocument();
+    expect(roomsPanel.getByRole('button', { name: '@openclaw' })).toBeInTheDocument();
     fireEvent.change(roomsPanel.getByLabelText('Room name'), { target: { value: 'Factory Ops' } });
-    fireEvent.click(roomsPanel.getByLabelText('OpenClaw'));
+    expect(roomsPanel.getByRole('checkbox', { name: /Kem/ })).toBeDisabled();
+    fireEvent.click(roomsPanel.getByRole('checkbox', { name: /OpenClaw/ }));
     fireEvent.submit(roomsPanel.getByLabelText('Room name').closest('form') as HTMLFormElement);
     await waitFor(() =>
       expect(createRoom).toHaveBeenCalledWith(
@@ -261,6 +289,30 @@ describe('HubAgents', () => {
         }),
       ),
     );
+  });
+
+  it('filters visible rooms with the room selector and updates a room station roster', async () => {
+    mockQuery.mockReturnValue(
+      network(TASKS, [room({ id: 'r1', name: 'Launch' }), room({ id: 'r2', name: 'Ops' })]),
+    );
+    render(<HubAgents />);
+    const selector = within(screen.getByRole('group', { name: 'Select room' }));
+    fireEvent.click(selector.getByRole('button', { name: 'Ops' }));
+    expect(screen.queryByRole('listitem', { name: 'Launch' })).not.toBeInTheDocument();
+    const ops = within(screen.getByRole('listitem', { name: 'Ops' }));
+    fireEvent.click(ops.getByRole('checkbox', { name: /Mimi/ }));
+    fireEvent.click(ops.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(updateRoom).toHaveBeenCalledWith(
+        'r2',
+        expect.objectContaining({
+          leadAgentId: 'lyra',
+          members: ['lyra', 'kem', 'mimi'],
+        }),
+      ),
+    );
+    fireEvent.click(selector.getByRole('button', { name: 'All rooms (2)' }));
+    expect(screen.getByRole('listitem', { name: 'Launch' })).toBeInTheDocument();
   });
 
   it('stops a room at its budget until more is approved', async () => {

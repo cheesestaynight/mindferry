@@ -51,6 +51,12 @@ describe('Neon Dusk stage', () => {
     }
   });
 
+  it('keeps disabled button ink at 4.5:1 and disabled edge at 3:1 contrast', () => {
+    expect(css).toContain('.nd button:disabled');
+    expect(contrast(valueOf('--nd-dim'), valueOf('--nd-bg2'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(valueOf('--nd-edge'), valueOf('--nd-bg2'))).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(['text', 'muted', 'dim', 'pink', 'lav', 'lav2'])(
     'keeps %s text readable on every surface',
     (name) => {

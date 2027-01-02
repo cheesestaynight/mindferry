@@ -4,8 +4,8 @@ import { dataService } from 'librechat-data-provider';
 import type { THubAgent, THubAgentRoom, THubAgentTask } from 'librechat-data-provider';
 import type { Board as BoardColumns, Column } from './model';
 import type { Decision } from './TaskCard';
+import { canDrop, COLUMNS, COLUMN_SUBTITLES, STATUS_LABELS } from './model';
 import { useHubAgentNetworkMutation } from '~/data-provider';
-import { canDrop, COLUMNS, STATUS_LABELS } from './model';
 import { Panel } from '../neon/Panel';
 import { useLocalize } from '~/hooks';
 import TaskCard from './TaskCard';
@@ -22,10 +22,13 @@ type BoardProps = {
 export default function Board({ agents, board, rooms, onDecided }: BoardProps) {
   const localize = useLocalize();
   const [title, setTitle] = useState('');
+  const [detail, setDetail] = useState('');
   const [assignee, setAssignee] = useState(agents[0]?.id ?? '');
+  const [roomId, setRoomId] = useState('');
   const [dragged, setDragged] = useState<THubAgentTask | null>(null);
-  const create = useHubAgentNetworkMutation((task: { title: string; assignee: string }) =>
-    dataService.createHubAgentTask({ ...task, createdBy: 'vincent' }),
+  const create = useHubAgentNetworkMutation(
+    (task: { title: string; detail?: string; assignee: string; roomId?: string }) =>
+      dataService.createHubAgentTask({ ...task, createdBy: 'vincent' }),
   );
   const move = useHubAgentNetworkMutation(({ id, status }: { id: string; status: Column }) =>
     dataService.updateHubAgentTask(id, { status }),
@@ -37,16 +40,33 @@ export default function Board({ agents, board, rooms, onDecided }: BoardProps) {
         className="nd-panel"
         onSubmit={(event) => {
           event.preventDefault();
-          create.mutate({ title: title.trim(), assignee }, { onSuccess: () => setTitle('') });
+          create.mutate(
+            {
+              title: title.trim(),
+              detail: detail.trim() || undefined,
+              assignee,
+              roomId: roomId || undefined,
+            },
+            {
+              onSuccess: () => {
+                setTitle('');
+                setDetail('');
+              },
+            },
+          );
         }}
       >
         <p className="nd-label nd-pink">{localize('com_ui_context_hub_nd_intake')}</p>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="nd-field">
+        <div className="nd-intake-grid">
+          <label className="nd-field nd-field-wide">
             {localize('com_ui_context_hub_agents_task_title')}
             <Input value={title} onChange={(event) => setTitle(event.target.value)} />
           </label>
-          <label className="nd-field">
+          <label className="nd-field nd-field-detail">
+            {localize('com_ui_context_hub_nd_task_detail')}
+            <Input value={detail} onChange={(event) => setDetail(event.target.value)} />
+          </label>
+          <label className="nd-field nd-field-compact">
             {localize('com_ui_context_hub_agents_assign')}
             <select
               className="nd-select"
@@ -60,6 +80,23 @@ export default function Board({ agents, board, rooms, onDecided }: BoardProps) {
               ))}
             </select>
           </label>
+          {rooms.length > 0 && (
+            <label className="nd-field nd-field-compact">
+              {localize('com_ui_context_hub_nd_task_room')}
+              <select
+                className="nd-select"
+                value={roomId}
+                onChange={(event) => setRoomId(event.target.value)}
+              >
+                <option value="">{localize('com_ui_context_hub_nd_task_no_room')}</option>
+                {rooms.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <Button
             type="submit"
             size="sm"
@@ -98,8 +135,11 @@ export default function Board({ agents, board, rooms, onDecided }: BoardProps) {
                 className="nd-col"
                 dropTarget={accepts}
               >
+                <p className="nd-col-sub">{localize(COLUMN_SUBTITLES[column])}</p>
                 {board[column].length === 0 ? (
-                  <p className="nd-note">{localize('com_ui_context_hub_agents_empty_column')}</p>
+                  <div className="nd-col-empty">
+                    <p className="nd-note">{localize('com_ui_context_hub_agents_empty_column')}</p>
+                  </div>
                 ) : (
                   <ul className="nd-stack">
                     {board[column].map((task) => (
@@ -120,10 +160,7 @@ export default function Board({ agents, board, rooms, onDecided }: BoardProps) {
         })}
       </div>
       {board.rejected.length > 0 && (
-        <Panel
-          title={localize('com_ui_context_hub_agents_board_rejected')}
-          count={board.rejected.length}
-        >
+        <Panel title={localize(STATUS_LABELS.rejected)} count={board.rejected.length}>
           <ul className="nd-stack">
             {board.rejected.map((task) => (
               <TaskCard

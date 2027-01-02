@@ -4429,5 +4429,19 @@
   "com_ui_context_hub_nd_intake": "INGEST // NEW TASK",
   "com_ui_context_hub_nd_room_members": "Station members",
   "com_ui_context_hub_nd_room_ready_stations": "Registered stations ready for a room:",
-  "com_ui_context_hub_nd_room_tag": "Room: {{0}}"
+  "com_ui_context_hub_nd_room_tag": "Room: {{0}}",
+  "com_ui_context_hub_nd_links_breakdown": "{{0}} links ({{1}} out · {{2}} in)",
+  "com_ui_context_hub_nd_ticker_count": "{{0}} updates",
+  "com_ui_context_hub_nd_add_capabilities": "MANUAL · WEBHOOK · MCP · API",
+  "com_ui_context_hub_nd_task_detail": "Detail (optional)",
+  "com_ui_context_hub_nd_task_room": "Room (optional)",
+  "com_ui_context_hub_nd_task_no_room": "No room",
+  "com_ui_context_hub_nd_col_todo_sub": "02 · TRIAGE QUEUE",
+  "com_ui_context_hub_nd_col_in_progress_sub": "03 · ACTIVE BUILD",
+  "com_ui_context_hub_nd_col_review_sub": "04 · APPROVAL GATE",
+  "com_ui_context_hub_nd_col_done_sub": "05 · SHIPPED",
+  "com_ui_context_hub_nd_rooms_all": "All rooms ({{0}})",
+  "com_ui_context_hub_nd_rooms_select": "Select room",
+  "com_ui_context_hub_nd_rooms_select_all_stations": "Select all stations",
+  "com_ui_context_hub_nd_room_lead_badge": "LEAD"
 }
